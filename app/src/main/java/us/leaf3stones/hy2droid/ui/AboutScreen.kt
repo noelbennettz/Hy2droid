@@ -115,8 +115,10 @@ fun AboutScreen(onBack: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 // `@mipmap/ic_launcher` is an adaptive-icon XML, which
-                // `painterResource` cannot load; compose the same pieces by
-                // hand instead: the real glyph over the real background colour.
+                // `painterResource` cannot load; paint the real foreground
+                // drawable over the real background colour instead. The
+                // drawable is the full 108dp canvas, so it fills the box and
+                // the plate lands at 66/108 of it, as it does on the launcher.
                 Box(
                     modifier = Modifier
                         .size(72.dp)
@@ -125,9 +127,9 @@ fun AboutScreen(onBack: () -> Unit) {
                     contentAlignment = Alignment.Center,
                 ) {
                     Image(
-                        painter = painterResource(R.drawable.ic_launcher_glyph),
+                        painter = painterResource(R.drawable.ic_launcher_art),
                         contentDescription = null,
-                        modifier = Modifier.size(52.dp),
+                        modifier = Modifier.size(72.dp),
                     )
                 }
                 Spacer(Modifier.height(16.dp))

@@ -43,7 +43,7 @@ means a new package name. Keep a copy outside this machine.
    two phone screenshots. The screenshots in `screenshots/` are unmodified
    captures of the app. The icon is vector-only — the adaptive icon is
    `app/src/main/res/mipmap-anydpi/ic_launcher.xml`, drawn from
-   `drawable/ic_launcher_glyph.xml` over `@color/ic_launcher_background` — so
+   `drawable/ic_launcher_art.xml` over `@color/ic_launcher_background` — so
    export a 512×512 PNG from it for the listing; Play does not accept a vector.
 3. **Privacy policy URL** — mandatory, a public page. It has to say what this app
    does with data, and the truthful answer is short:

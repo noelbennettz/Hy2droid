@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@color/ic_launcher_background" />
-    <foreground android:drawable="@drawable/ic_launcher_foreground" />
-    <!-- Android 13+ themed icon; ignored by older releases. Drawn separately
-         because the system tints it: it is one colour and already inset into
-         the safe zone, so no shape there needs a second colour. -->
+    <!-- The M3 container and the glyph in one layer, already positioned in the
+         safe zone, so there is no inset wrapper to drift. -->
+    <foreground android:drawable="@drawable/ic_launcher_art" />
+    <!-- Android 13+ themed icon; ignored by older releases. The system tints
+         it and supplies the container, so this is the letter alone. -->
     <monochrome android:drawable="@drawable/ic_launcher_monochrome" />
 </adaptive-icon>
