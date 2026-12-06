@@ -114,8 +114,8 @@ fun AboutScreen(onBack: () -> Unit) {
                     .padding(horizontal = 24.dp, vertical = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                // The adaptive launcher icon is an XML drawable, which
-                // `painterResource` refuses at runtime; draw the same pieces by
+                // `@mipmap/ic_launcher` is an adaptive-icon XML, which
+                // `painterResource` cannot load; compose the same pieces by
                 // hand instead: the real glyph over the real background colour.
                 Box(
                     modifier = Modifier

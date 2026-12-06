@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The legacy launcher artwork inset into the adaptive-icon safe zone: the
-     bitmap spans almost the full square, so it has to be scaled down before the
-     system masks it into a circle/squircle. -->
+<!-- The glyph fills its own square viewport, so it has to be shrunk to the
+     adaptive-icon safe zone (a 66dp box inside the 108dp canvas) before the
+     system masks it into a circle or squircle. The inset is a fraction of the
+     bounds rather than dp: launchers redraw the 108dp canvas at whatever size
+     they like, and only a fraction keeps the 66/108 ratio there. -->
 <inset xmlns:android="http://schemas.android.com/apk/res/android"
     android:drawable="@drawable/ic_launcher_glyph"
-    android:inset="22%" />
+    android:inset="19.4%" />

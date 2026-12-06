@@ -2,6 +2,8 @@
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@color/ic_launcher_background" />
     <foreground android:drawable="@drawable/ic_launcher_foreground" />
-    <!-- Android 13+ themed icon; ignored by older releases. -->
-    <monochrome android:drawable="@drawable/ic_launcher_foreground" />
+    <!-- Android 13+ themed icon; ignored by older releases. Drawn separately
+         because the system tints it: it is one colour and already inset into
+         the safe zone, so no shape there needs a second colour. -->
+    <monochrome android:drawable="@drawable/ic_launcher_monochrome" />
 </adaptive-icon>
