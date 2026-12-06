@@ -86,6 +86,13 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      # Same cache as build.yml: without it this job starts with an empty
+      # dependency cache and depends on Maven Central and the plugin portal
+      # answering for every artefact, at configuration time, once.
+      # gradle/actions/setup-gradle v4.4.3
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
+
       # Platform 37 can be newer than the runner image's SDK, so install it
       # explicitly instead of depending on the image's revision.
       - name: Install Android SDK platform 37
@@ -120,8 +127,27 @@ jobs:
           HY2_VERSION_CODE: ${{ steps.version.outputs.code }}
         run: |
           set +e
-          ./gradlew testDebugUnitTest licenseeRelease assembleRelease bundleRelease --no-daemon --stacktrace --console=plain 2>&1 | tee /tmp/release.log
-          rc=${PIPESTATUS[0]}
+          # Configuring the project resolves the AGP and Kotlin plugin markers, so a
+          # release hinges on Maven Central and the plugin portal answering. Run
+          # 47678590252 died there — `kotlin.plugin.compose` 2.4.21 "was not found
+          # in any of the following sources" — while the same commit built green
+          # elsewhere. One retry turns that into a slow release instead of a lost
+          # one. A compile, test, licence or R8 failure is not retried: it fails on
+          # the first attempt exactly as before.
+          flaky='was not found in any of the following sources|Could not resolve|Could not GET|Could not download|Connection reset|Read timed out'
+          rc=1
+          for attempt in 1 2; do
+            ./gradlew testDebugUnitTest licenseeRelease assembleRelease bundleRelease \
+              --no-daemon --stacktrace --console=plain 2>&1 | tee /tmp/release.log
+            rc=${PIPESTATUS[0]}
+            [ "$rc" -eq 0 ] && break
+            if [ "$attempt" -eq 1 ] && grep -qE "$flaky" /tmp/release.log; then
+              echo "::warning::dependency resolution failed (exit $rc); retrying once"
+              sleep 15
+              continue
+            fi
+            break
+          done
           if [ "$rc" -ne 0 ]; then
             echo "::error::Gradle release build failed (exit $rc); surfacing errors:"
             grep -E '^e: |error:|What went wrong|Caused by|> Task .* FAILED|R8: ' /tmp/release.log | tail -n 40 | while IFS= read -r line; do

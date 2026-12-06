@@ -578,9 +578,15 @@ docs/version consistency, licences, the core and `libtun2socks.so` checks,
 uses — and skips itself for a documentation-only pull request. On `main` and on
 manual runs it always runs.
 
-Both Gradle jobs use `actions/setup-gradle`, which persists `~/.gradle/caches` and
+Every Gradle job — `debug-apk` and `unsigned-release` in `build.yml`, `release-apk`
+in `release.yml` — uses `actions/setup-gradle`, which persists `~/.gradle/caches` and
 the build cache (`org.gradle.caching=true` in `gradle.properties`) between runs,
-so a warm run resolves no dependencies and recompiles only what changed.
+so a warm run resolves no dependencies and recompiles only what changed. The
+release job also retries its Gradle invocation once when the log shows a
+dependency-resolution failure (`was not found in any of the following sources`,
+`Could not resolve`, `Could not GET`, …) and fails on the first attempt for
+anything else, so a hiccup at Maven Central or the plugin portal costs a few
+minutes instead of the whole release.
 
 The **configuration cache is deliberately off**. `versionName`/`versionCode` are
 produced by `scripts/version.sh` (`git describe`) inside the build, and Gradle
