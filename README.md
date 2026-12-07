@@ -43,9 +43,9 @@ supply yourself.
 
 ## Install
 
-When a release is published, take an APK from its
-[Releases](https://github.com/noelbennettz/Hy2droid/releases) page. Until then,
-build from source (see below). A release provides these files:
+Take an APK from the
+[Releases](https://github.com/noelbennettz/Hy2droid/releases) page, or build it
+yourself (see below). A release provides these files:
 `app-arm64-v8a-release.apk` fits nearly every phone, and
 `app-universal-release.apk` runs on any ABI; `app-armeabi-v7a-release.apk`,
 `app-x86-release.apk` and `app-x86_64-release.apk` are the remaining splits. If
@@ -66,7 +66,9 @@ hysteria2://password@server.example.com:443/?sni=server.example.com&obfs=salaman
 ```
 
 Installing a newer APK over the installed one keeps profiles and settings, because
-every release is signed with the same key.
+every release is signed with the same key. Uninstalling takes those profiles and
+settings with it; [DOCS > Removing it](DOCS.md#removing-it) lists what each
+removal step deletes and what stays on the server.
 
 ## Verify your download
 
@@ -79,20 +81,19 @@ sha256sum -c SHA256SUMS.txt --ignore-missing    # only the APKs you downloaded
 apksigner verify --print-certs app-arm64-v8a-release.apk
 ```
 
-`--ignore-missing` is what makes the first command work after a partial download.
-The file lists every APK in the release; the ones you did not download are
-skipped instead of reported as missing. `apksigner` comes with the Android SDK
-build-tools (`$ANDROID_HOME/build-tools/*/apksigner` and needs a JDK), and the
+`--ignore-missing` lets that command run after a partial download: the file lists
+every APK in the release, and the ones you did not fetch are skipped instead of
+reported as missing. `apksigner` comes with the SDK build-tools
+(`$ANDROID_HOME/build-tools/*/apksigner`, and needs a JDK), and the
 `Signer #1 certificate SHA-256 digest` line it prints must match:
 
 ```
 af9c2fa9acffcd5af4d0a2d7924ec45185118adf37eeeba38e4dda547dd4bf9b
 ```
 
-This is the release key used for every APK on the Releases page (`af:9c:2f:…`
-with the usual colons). On the phone, an app such as AppVerifier shows the same
-digest for an installed APK, which helps when the APK came from somewhere other
-than Releases.
+Every APK on the Releases page carries this key (`af:9c:2f:…` with colons). On the
+phone, an app such as AppVerifier shows the same digest for an installed APK, which
+covers a file that came from somewhere other than Releases.
 
 Every release is also attested by the workflow that built it, so the file can be
 tied to a commit without trusting the release page:
@@ -110,11 +111,11 @@ for what is deterministic and what cannot be.
 ## Build from source
 
 On a fresh clone, set up both prerequisites first: Gradle needs JDK 17, and it
-finds the SDK through `local.properties`. Then run:
+finds the SDK through `local.properties`.
 
 ```bash
-export JAVA_HOME=/path/to/jdk17                  # Gradle needs JDK 17
-echo "sdk.dir=$ANDROID_HOME" > local.properties  # gitignored; points at the SDK
+export JAVA_HOME=/path/to/jdk17                  # JDK 17
+echo "sdk.dir=$ANDROID_HOME" > local.properties  # gitignored
 ./gradlew assembleDebug                          # app/build/outputs/apk/debug/
 ```
 
@@ -123,12 +124,12 @@ Other useful commands are `./gradlew testDebugUnitTest`, `./gradlew lintDebug`
 tests; needs a device or emulator on API 30+), `./gradlew assembleRelease` (signed
 when a keystore is present), and `scripts/check-style.sh` (`--fix` rewrites the
 mechanical violations). The first build downloads the pinned core into
-`app/src/main/jniLibs/<abi>/libhysteria.so`; see [DOCS.md](DOCS.md) for the core
-tooling, instrumentation tests, signing secrets and CI jobs.
+`app/src/main/jniLibs/<abi>/libhysteria.so`. [DOCS.md](DOCS.md) covers the core
+tooling, instrumentation tests, signing and the CI jobs.
 
-A local build takes its version from git: `0.9.0-dev.11+g1f5e2fa` on an untagged
-commit, or the tag itself on a tagged one. `versionName` and `versionCode`
-therefore match what a release from that commit would use.
+A local build takes its version from git: `1.2.3-dev.11+g1f5e2fa` on an untagged
+commit, or the tag itself on a tagged one, so `versionName` and `versionCode` match
+what a release from that commit would use.
 
 ## Documentation
 
@@ -138,7 +139,7 @@ therefore match what a release from that commit would use.
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Development setup, the checks to run before opening a pull request, the DCO sign-off every commit needs, and what the project will not accept |
 | [PLAY_RELEASE.md](PLAY_RELEASE.md) | The Google Play checklist: artefacts, data safety, privacy policy, `specialUse` foreground service, internal track — all manual, no Play API |
 | [native/tun2socks/README.md](native/tun2socks/README.md) | The patches applied to hev-socks5-tunnel, the SHA-256 manifest, and how to rebuild `libtun2socks.so` reproducibly |
-| [Project site](https://noelbennettz.github.io/Hy2droid/) | English and Traditional Chinese pages, hosted in the [`noelbennettz.github.io`](https://github.com/noelbennettz/noelbennettz.github.io) repository under `docs/Hy2droid/` |
+| [Project site](https://noelbennettz.github.io/Hy2droid/) | Download, screenshots, requirements and known limits for readers who will not open the repository; hosted in the [`noelbennettz.github.io`](https://github.com/noelbennettz/noelbennettz.github.io) repository under `docs/Hy2droid/` |
 
 ## Security
 
@@ -158,10 +159,9 @@ threats the app does not defend against.
 
 Hy2droid is released under the **GNU Affero General Public License v3.0**
 (AGPL-3.0); the full text is in [LICENSE](LICENSE). The project notice and the
-third-party MIT notice are in [NOTICE](NOTICE). The in-app screen under *Settings
-→ About → Open source licenses* lists every Maven dependency and both native
-components, with versions, licences and the full native licence texts. That list
-is generated at build time instead of fetched, so it works offline.
+third-party MIT notice are in [NOTICE](NOTICE). Every dependency the APK contains,
+with its licence, is listed on the in-app screen under *Settings → About → Open
+source licenses*.
 
 AGPL section 13 (network use) does not apply here: Hy2droid runs on the device.
 The distribution side does apply. Every APK is published together with this source

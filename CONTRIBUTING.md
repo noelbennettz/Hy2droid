@@ -50,14 +50,13 @@ from the git tag (see DOCS > Release procedure). `scripts/check-version-consiste
 fails a pull request whose documentation pins the tree to one release, links a
 tag that does not exist, or lets the core badge drift.
 
-Keep a change small and explained: what it changes, why, and what you tested. If
-it changes behaviour a user can see, update `DOCS.md` and both language versions
-of the site — they live in the
+Keep a change small and explained: what it changes, why, and what you tested. A
+change a user can see updates `DOCS.md` in the same commit; an older release keeps
+the documentation it shipped with at its tag, and that copy is not rewritten. The
+project site (`docs/Hy2droid/index.html` in the
 [`noelbennettz.github.io`](https://github.com/noelbennettz/noelbennettz.github.io)
-repository under `docs/Hy2droid/` (`index.html` and `zh.html`), so a site change
-is a pull request against that repository, not this one. A change that affects
-behaviour users see updates `DOCS.md`; an older release keeps the documentation
-it shipped with at its tag, and that copy is not rewritten.
+repository) mirrors the user-visible parts, so a site change is a pull request
+against that repository, not this one.
 
 ## Commit sign-off (DCO)
 
@@ -84,8 +83,8 @@ git config user.email "you@example.com"
 The sign-off has to use the same address as the commit author, and a commit
 whose author is a bot (`<name>[bot]`) is skipped by the check. To fix a missing
 sign-off, amend or rebase (`git commit --amend -s`, `git rebase --signoff origin/main`)
-and force-push your own branch. The check runs on the pull request,
-so a failing run lists the commit that is missing it.
+and force-push your own branch. The check runs on the pull request, and a failing
+run names the commit that is missing it.
 
 ## What this project will not accept
 

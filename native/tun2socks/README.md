@@ -46,18 +46,19 @@ The app exposes this in Settings → Blocked traffic.
 > (`ip_unprivileged_port_start` is 1024, so `bind()` fails with EACCES), which is
 > why DNS is answered here instead of in Kotlin.
 
-2.19.3 already answers DNS locally when the YAML has a top-level `mapdns` block,
-and it converts a mapped address back to a **name** before dialling
+The pinned upstream answers DNS locally when the YAML has a top-level `mapdns`
+block, and converts a mapped address back to a **name** before dialling
 (`src/misc/hev-utils.c:hev_socks5_addr_from_lwip()` →
 `hev_mapped_dns_lookup()` → `ATYP_DOMAIN`, on both the TCP and the UDP session
-path). The app relies on this.
+path). The app relies on this: a bump that drops it breaks DNS in the tunnel, and
+nothing in CI would notice, because the two patches still apply.
 
 The answers are *fake* addresses out of a reserved pool (`network | index`, TTL
-1 second). Two things follow, and Settings says so: an app that resolves a name
-and connects much later can reach a pool address that no longer maps to
-anything, and AAAA is answered with "no records", so IPv6-only destinations do
-not resolve in this mode. The switch (Settings -> Network -> "Answer DNS in the
-tunnel") turns the block off and falls back to forwarded resolvers.
+1 second). Two things follow: an app that resolves a name and connects much later
+can reach a pool address that no longer maps to anything, and AAAA is answered with
+"no records", so IPv6-only destinations do not resolve in this mode. The switch
+(Settings → Network → "Answer DNS in the tunnel") turns the block off and falls
+back to forwarded resolvers.
 
 The app renders the block from `proxy/Tun2socksConfig.kt` (`mapDns = true`) and
 pushes `Tun.MAPPED_DNS` as the only resolver; port 53 is carved out of
@@ -94,45 +95,45 @@ on every pull request (`build.yml`) and after every rebuild (`native.yml`).
 
 ## Reproducibility
 
-The inputs are pinned: the upstream tag (`HEV_TAG` in `scripts/tun2socks.sh`,
-`2.19.3`, whose commit `git clone --branch <tag>` resolves to), the two patches
-in this directory, the NDK (r25c, the revision recorded in `.note.android.ident`
-of each library), and the flags in `cmd_build`. Nothing reads the clock or the
-network beyond that clone.
+The inputs are pinned: the upstream tag (`HEV_TAG` in `scripts/tun2socks.sh`, whose
+commit `git clone --branch <tag>` resolves to), the two patches in this directory,
+the NDK (the revision recorded in `.note.android.ident` of each committed library),
+and the flags in `cmd_build`. Nothing reads the clock or the network beyond that
+clone.
 
-The one thing that used to move was the build path: the sources are compiled
-with absolute file names, `__FILE__` strings end up in the merged string table,
-and the link order of those strings depends on their content — so a build in
-`/tmp/tmp.uV85bwFKVk` and one in `/tmp/tmp.Xi0Y0axBmp` had different bytes even
-though they were the same code. `build` therefore passes
+The one input that would otherwise move is the build path: the sources are compiled
+with absolute file names, `__FILE__` strings end up in the merged string table, and
+the link order of those strings depends on their content, so two checkouts in
+different directories would produce different bytes for the same code. `build`
+therefore passes
 
 ```
 -ffile-prefix-map=<checkout>=/hev-socks5-tunnel
 -fdebug-prefix-map=<checkout>=/hev-socks5-tunnel
 ```
 
-Measured on 2026-11-20 with NDK 25.2.9519653, `arm64-v8a`, two builds in two
-different directories: identical SHA-256 (`0d0ee296…9670c`, 343 936 bytes).
-Before the prefix map the same pair differed in 16 330 of 344 256 bytes.
+With those flags, two builds of the same sources in two different directories
+produce identical bytes; the manifest in `native/tun2socks/SHA256SUMS` is that
+result, and the command under "To reproduce" below re-derives it.
 
 What is still not reproducible, and cannot be checked by CI:
 
-- **The toolchain.** A different NDK revision produces different code. The
-  version is recorded in `.note.android.ident` but `build` accepts whatever
-  `ANDROID_NDK_HOME`/`sdkmanager` gives it; use 25.2.9519653 (r25c) for a
-  byte-identical result. `native.yml` installs exactly that.
+- **The toolchain.** A different NDK revision produces different code. The revision
+  is recorded in `.note.android.ident`, but `build` accepts whatever
+  `ANDROID_NDK_HOME` or `sdkmanager` gives it, so pass the recorded one to get a
+  byte-identical result; `native.yml` installs it.
 - **Stripping.** `ndk-build` installs the library as built; nothing re-strips or
   re-signs it afterwards, which is what keeps the hash stable. Do not run
   `llvm-strip` on these files.
-- **The manifest is a pin, not a proof.** CI compares the committed files with
-  the checked-in hashes, so a change is always visible and reviewable, but only
-  `native.yml` (or a local run) actually rebuilds and can show that the hash is
-  reachable from the pinned sources.
+- **The manifest is a pin, not a proof.** CI compares the committed files with the
+  checked-in hashes, so a change is always visible and reviewable, but only
+  `native.yml` (or a local run) rebuilds and can show that the hash is reachable
+  from the pinned sources.
 
 To reproduce and compare:
 
 ```bash
-ANDROID_NDK_HOME=/path/to/android-ndk-r25c scripts/tun2socks.sh build
+ANDROID_NDK_HOME=/path/to/android-ndk scripts/tun2socks.sh build
 scripts/tun2socks.sh sha256 | diff native/tun2socks/SHA256SUMS -   # empty = identical
 ```
 
@@ -159,9 +160,9 @@ gcc -O1 -o /tmp/block-ports-test "$OLDPWD"/native/tun2socks/block-ports-test.c \
   and the three native method signatures are a binary contract with the app.
   Change them together, and keep the R8 `-keep` rules in
   `app/proguard-rules.pro` in sync.
-- The upstream library is built with NDK r25c (`ANDROID_NDK_HOME`), the same
-  toolchain the current binaries came from; `ndk-build` output is installed over
-  `app/src/main/jniLibs/<abi>/libtun2socks.so`.
+- The upstream library is built with the NDK revision the committed binaries record
+  (`ANDROID_NDK_HOME`), which is the toolchain they came from; `ndk-build` output is
+  installed over `app/src/main/jniLibs/<abi>/libtun2socks.so`.
 - Bumping upstream: change `HEV_TAG` in `scripts/tun2socks.sh`, check that both
   patches still apply (`git apply` will say so), rebuild, and re-check the
   tunnel on a device.

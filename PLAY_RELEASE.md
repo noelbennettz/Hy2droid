@@ -28,11 +28,13 @@ GitHub Release, because it is not a user-facing download), and verify it first:
 gh attestation verify app-release.aab --repo noelbennettz/Hy2droid
 ```
 
-The signing key is `key/Hy2droid/production.jks`; the same certificate signs every
-APK and the bundle. Enrol it as the **upload key** in Play App Signing, or Play
-rejects the bundle with a certificate mismatch. Losing that key while it is the
+The signing key lives outside this repository (`key/Hy2droid/production.jks` on the
+maintainer's machine, symlinked in as `signing/production.jks`; [DOCS > Setting up
+signing](DOCS.md#setting-up-signing) describes the secrets), and the same certificate
+signs every APK and the bundle. Enrol it as the **upload key** in Play App Signing,
+or Play rejects the bundle with a certificate mismatch. Losing it while it is the
 upload key means a Play support request; losing it while it is the app signing key
-means a new package name. Keep a copy outside this machine.
+means a new package name. Keep a copy off the build machine.
 
 ## Before the first upload
 
@@ -106,11 +108,10 @@ means a new package name. Keep a copy outside this machine.
 
 ## Version codes
 
-`versionCode` is a pure function of the version name
-(`major*1_000_000 + minor*1_000 + patch`, see `scripts/version.sh`), so it only
-grows when the version does. Play refuses a bundle whose code it has already seen,
-and refuses anything lower than the newest one on a track. Do not reuse a tag:
-build a new version instead.
+`versionCode` is derived from the version name, so it only grows when the version
+does ([DOCS > Release procedure](DOCS.md#release-procedure) has the rule). Play
+refuses a bundle whose code it has already seen, and refuses anything lower than the
+newest one on a track. Do not reuse a tag: build a new version instead.
 
 ## What is intentionally not automated
 
