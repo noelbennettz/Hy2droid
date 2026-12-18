@@ -32,7 +32,7 @@ body:
     attributes:
       label: App version
       description: Settings → About. Include the versionCode if it is shown.
-      placeholder: 0.9.0 (9000), core v2.14.0
+      placeholder: 0.9.1 (9001), core v2.14.1
     validations:
       required: true
   - type: input

@@ -43,7 +43,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-The bundled Hysteria 2 core (libhysteria.so, version v2.14.0) is built from
+The bundled Hysteria 2 core (libhysteria.so, version v2.14.1) is built from
 https://github.com/apernet/hysteria and is unmodified. Its licence text, as
 published upstream in LICENSE.md, follows.
 
