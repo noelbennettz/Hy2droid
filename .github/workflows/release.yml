@@ -91,7 +91,7 @@ jobs:
       # answering for every artefact, at configuration time, once.
       # gradle/actions/setup-gradle v4.4.3
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
 
       # Platform 37 can be newer than the runner image's SDK, so install it
       # explicitly instead of depending on the image's revision.
