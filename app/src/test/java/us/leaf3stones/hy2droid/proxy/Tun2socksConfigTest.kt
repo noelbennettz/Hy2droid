@@ -6,15 +6,23 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import us.leaf3stones.hy2droid.data.BlockRule
 import us.leaf3stones.hy2droid.data.DEFAULT_BLOCK_RULES
+import us.leaf3stones.hy2droid.data.ProxyCredentials
 import us.leaf3stones.hy2droid.data.SettingsStore
 
 class Tun2socksConfigTest {
 
+    private val proxyAuth = ProxyCredentials("user", "pass")
+
     @Test
     fun `no rules means a bare misc section with the tcp buffer`() {
-        val yaml = Tun2socksConfig.build(emptyList())
+        val yaml = Tun2socksConfig.build(proxyAuth, emptyList())
 
-        assertTrue(yaml.contains("socks5:\n  port: 1080\n  address: 127.0.0.1\n  udp: 'udp'"))
+        assertTrue(
+            yaml.contains(
+                "socks5:\n  port: 1080\n  address: 127.0.0.1\n  udp: 'udp'\n" +
+                    "  username: \"user\"\n  password: \"pass\"\n",
+            ),
+        )
         assertTrue(yaml.contains("ipv4: ${Tun.IPV4}"))
         assertTrue(yaml.contains("ipv6: '${Tun.IPV6}'"))
         assertTrue(yaml.contains("misc:\n  tcp-buffer-size: "))
@@ -23,7 +31,7 @@ class Tun2socksConfigTest {
 
     @Test
     fun `udp rules are emitted as block-udp`() {
-        val yaml = Tun2socksConfig.build(listOf(BlockRule.QUIC))
+        val yaml = Tun2socksConfig.build(proxyAuth, listOf(BlockRule.QUIC))
 
         assertTrue(yaml.contains("  block-udp: '443'"))
         assertFalse(yaml.contains("block-tcp"))
@@ -31,7 +39,7 @@ class Tun2socksConfigTest {
 
     @Test
     fun `the default rule set blocks QUIC out of the box`() {
-        val yaml = Tun2socksConfig.build(DEFAULT_BLOCK_RULES)
+        val yaml = Tun2socksConfig.build(proxyAuth, DEFAULT_BLOCK_RULES)
 
         assertEquals(listOf(BlockRule.QUIC), DEFAULT_BLOCK_RULES)
         assertTrue(yaml.contains("  block-udp: '443'"))
@@ -41,6 +49,7 @@ class Tun2socksConfigTest {
     @Test
     fun `both protocols are emitted, tcp first, sorted`() {
         val yaml = Tun2socksConfig.build(
+            proxyAuth,
             listOf(
                 BlockRule(tcp = false, udp = true, portFrom = 443),
                 BlockRule(tcp = true, udp = false, portFrom = 465),
@@ -54,21 +63,21 @@ class Tun2socksConfigTest {
 
     @Test
     fun `the interface MTU defaults to the settings default`() {
-        val yaml = Tun2socksConfig.build(emptyList())
+        val yaml = Tun2socksConfig.build(proxyAuth, emptyList())
 
         assertTrue(yaml.contains("mtu: ${SettingsStore.DEFAULT_MTU}"))
     }
 
     @Test
     fun `a custom MTU is written into the tunnel section`() {
-        val yaml = Tun2socksConfig.build(emptyList(), mtu = 1380)
+        val yaml = Tun2socksConfig.build(proxyAuth, emptyList(), mtu = 1380)
 
         assertTrue(yaml.contains("mtu: 1380"))
     }
 
     @Test
     fun `the tcp buffer defaults to the settings default, in bytes`() {
-        val yaml = Tun2socksConfig.build(emptyList())
+        val yaml = Tun2socksConfig.build(proxyAuth, emptyList())
 
         assertTrue(
             yaml.contains("tcp-buffer-size: ${SettingsStore.DEFAULT_TCP_BUFFER_KB * 1024}"),
@@ -77,21 +86,21 @@ class Tun2socksConfigTest {
 
     @Test
     fun `the tcp buffer follows the chosen size`() {
-        val yaml = Tun2socksConfig.build(emptyList(), tcpBufferKb = 256)
+        val yaml = Tun2socksConfig.build(proxyAuth, emptyList(), tcpBufferKb = 256)
 
         assertTrue(yaml.contains("tcp-buffer-size: 262144"))
     }
 
     @Test
     fun `icmp is left alone by default`() {
-        val yaml = Tun2socksConfig.build(emptyList())
+        val yaml = Tun2socksConfig.build(proxyAuth, emptyList())
 
         assertFalse(yaml.contains("icmp"))
     }
 
     @Test
     fun `answering ping locally is opt-in and uses the engine's reply mode`() {
-        val yaml = Tun2socksConfig.build(emptyList(), fakeIcmp = true)
+        val yaml = Tun2socksConfig.build(proxyAuth, emptyList(), fakeIcmp = true)
 
         // hev parses `tunnel.icmp` as a string and only enables the flag for "reply".
         assertTrue(
@@ -108,7 +117,7 @@ class Tun2socksConfigTest {
 
     @Test
     fun `forwarded DNS emits no mapdns block`() {
-        val yaml = Tun2socksConfig.build(emptyList(), mapDns = false)
+        val yaml = Tun2socksConfig.build(proxyAuth, emptyList(), mapDns = false)
 
         assertFalse(yaml.contains("mapdns"))
     }
@@ -116,6 +125,7 @@ class Tun2socksConfigTest {
     @Test
     fun `blocking port 53 does not break in-tunnel DNS`() {
         val yaml = Tun2socksConfig.build(
+            proxyAuth,
             listOf(BlockRule(tcp = false, udp = true, portFrom = 1, portTo = 1024)),
         )
 
@@ -128,11 +138,11 @@ class Tun2socksConfigTest {
         val rule = BlockRule(tcp = false, udp = true, portFrom = 53)
 
         assertTrue(
-            Tun2socksConfig.build(listOf(rule), mapDns = false)
+            Tun2socksConfig.build(proxyAuth, listOf(rule), mapDns = false)
                 .contains("block-udp: '53'"),
         )
         assertFalse(
-            Tun2socksConfig.build(listOf(rule)).contains("block-udp"),
+            Tun2socksConfig.build(proxyAuth, listOf(rule)).contains("block-udp"),
         )
     }
 

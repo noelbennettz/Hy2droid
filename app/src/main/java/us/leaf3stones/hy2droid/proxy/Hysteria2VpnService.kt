@@ -49,6 +49,7 @@ import us.leaf3stones.hy2droid.data.CoreVersion
 import us.leaf3stones.hy2droid.data.HysteriaConfigBuilder
 import us.leaf3stones.hy2droid.data.LanRanges
 import us.leaf3stones.hy2droid.data.ProfileStore
+import us.leaf3stones.hy2droid.data.ProxyCredentials
 import us.leaf3stones.hy2droid.data.Redact
 import us.leaf3stones.hy2droid.data.SettingsStore
 import us.leaf3stones.hy2droid.ui.MainActivity
@@ -383,6 +384,10 @@ class Hysteria2VpnService : VpnService() {
             false
         }
 
+        // Android's loopback is shared with every app on the device, so the
+        // core's local listeners get fresh credentials for this tunnel run.
+        val proxyAuth = ProxyCredentials.random()
+
         val configFile = File(filesDir, HYSTERIA_CONFIG_FILE)
         hysteriaConfigFile = configFile
         TunnelStatus.setProblem(null)
@@ -391,7 +396,11 @@ class Hysteria2VpnService : VpnService() {
         // password) the user has changed since, and a tile/always-on start never
         // goes through MainViewModel. Atomic write, so a crash mid-write cannot
         // leave a truncated YAML that the core would try to parse.
-        val yaml = HysteriaConfigBuilder.build(profile, disablePathMtuDiscovery = pmtudDisabled)
+        val yaml = HysteriaConfigBuilder.build(
+            profile,
+            proxyAuth,
+            disablePathMtuDiscovery = pmtudDisabled,
+        )
         if (!ConfigFile.write(configFile, yaml)) {
             fail(getString(R.string.error_no_config))
             return
@@ -399,15 +408,18 @@ class Hysteria2VpnService : VpnService() {
 
         val tun2socksFile = File(filesDir, Tun2socksConfig.FILE_NAME)
         try {
-            tun2socksFile.writeText(
-                Tun2socksConfig.build(
-                    blockRules = blockRules,
-                    mtu = mtu,
-                    tcpBufferKb = tcpBufferKb,
-                    fakeIcmp = fakeIcmp,
-                    mapDns = mode == DnsMode.Local,
-                ),
+            val tun2socksYaml = Tun2socksConfig.build(
+                proxyAuth,
+                blockRules = blockRules,
+                mtu = mtu,
+                tcpBufferKb = tcpBufferKb,
+                fakeIcmp = fakeIcmp,
+                mapDns = mode == DnsMode.Local,
             )
+            if (!ConfigFile.write(tun2socksFile, tun2socksYaml)) {
+                fail(getString(R.string.error_tun2socks_config, ""))
+                return
+            }
         } catch (e: Exception) {
             fail(getString(R.string.error_tun2socks_config, e.message ?: ""))
             return
@@ -454,6 +466,7 @@ class Hysteria2VpnService : VpnService() {
             return
         }
 
+        TunnelStatus.setProxyAuth(proxyAuth)
         updateState(TunnelState.Connected)
         startStatsPolling()
         refreshNotification()
@@ -1016,17 +1029,20 @@ class Hysteria2VpnService : VpnService() {
         }
         logDrainThread?.interrupt()
         logDrainThread = null
+        TunnelStatus.setProxyAuth(null)
         TunnelStatus.resetStats()
         TunnelStatus.setActiveProfile(null)
         // A hint from the log of the session that just ended would otherwise stay
         // on the home screen while the state is Idle, pointing at a failure that
         // no longer describes anything.
         TunnelStatus.setProblem(null)
-        // The config carries the auth secret and the next start rebuilds it from
-        // the stored profile, so it does not need to sit in filesDir while the
-        // tunnel is down — nor be picked up by a cloud backup. The temp file from
-        // an interrupted atomic write holds the same secret, so it goes too.
+        // The configs carry the auth secret and the per-session local proxy
+        // credentials, and the next start rebuilds them from the stored profile
+        // and fresh credentials, so they do not need to sit in filesDir while
+        // the tunnel is down — nor be picked up by a cloud backup. The temp
+        // files from interrupted atomic writes hold the same secrets and go too.
         ConfigFile.delete(File(filesDir, HYSTERIA_CONFIG_FILE))
+        ConfigFile.delete(File(filesDir, Tun2socksConfig.FILE_NAME))
     }
 
     override fun onRevoke() {

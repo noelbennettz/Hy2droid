@@ -287,12 +287,16 @@ UI (Compose / Material 3)
                         │    MTU from Settings (default 1500)
                         ├─ exec libhysteria.so -c filesDir/hysteria.yaml
                         │    → 127.0.0.1:1080 (SOCKS5) + :1081 (HTTP)
-                        └─ libtun2socks.so (JNI): TUN fd → SOCKS5
+                        │      both require per-session username/password
+                        └─ libtun2socks.so (JNI): TUN fd → authenticated SOCKS5
 ```
 
 The core runs as a child process with a local SOCKS5 listener.
 `libtun2socks.so` (hev-socks5-tunnel plus the patches in `native/tun2socks/`)
-bridges the TUN device to that listener. The service watches the child process and
+bridges the TUN device to that listener. Because Android's loopback is reachable
+by every app on the device, each tunnel run generates fresh random credentials
+and writes the same pair into both `hysteria.yaml` and `tun2socks.yaml`; the
+listeners reject clients without them. The service watches the child process and
 tears the tunnel down if it exits.
 
 The app's own UID is excluded from the tunnel
@@ -412,7 +416,7 @@ loaded.
 | Command | Description |
 | --- | --- |
 | `scripts/core.sh fetch` | Install the pinned core (no-op when already present); Gradle runs `fetch --pinned` via the `fetchCore` task on `preBuild`, then `verify` |
-| `scripts/core.sh fetch --pinned` | Same, but ignore `HY2_CORE_TAG`: only the version in `core/core.properties` is accepted (what CI, the release workflow and Gradle use) |
+| `scripts/core.sh fetch --pinned` | Same, but ignore `HY2_CORE_TAG` and require every downloaded binary to match the SHA-256 already recorded in `core/core.properties`; the pins are never rewritten by a fetch (what CI, the release workflow and Gradle use) |
 | `scripts/core.sh latest` | Resolve the newest upstream release tag |
 | `scripts/core.sh upgrade [tag\|latest]` | Install a specific (default: newest) core and rewrite `core/core.properties` |
 | `scripts/core.sh version` | Pinned version + whether the binaries match |
@@ -456,7 +460,8 @@ no-op as long as they match `core/core.properties`:
   Gradle accepts them without touching the network; if they do not, the build
   fails instead of shipping a different core.
 - **Restricted network**: `HY2_GITHUB_MIRROR=<prefix>` repoints the asset URLs
-  (the checksums still come from upstream's `hashes.txt`), and `GITHUB_TOKEN`
+  (the checksums still come from upstream's `hashes.txt`, and `fetch --pinned`
+  also checks them against `core/core.properties`), and `GITHUB_TOKEN`
   lifts the API rate limit when resolving `latest`. Neither is used by CI, which
   downloads directly from upstream with the pinned tag:
 
@@ -796,13 +801,17 @@ only in the app's storage. Copy the share links out first if you might come back
   the price for a backup restore that keeps working on a new phone. A Keystore
   wrapper would stop neither path, and it would cost a restore that silently loses
   every password.
-- The YAML the core reads (`filesDir/hysteria.yaml`, that is
-  `/data/data/us.leaf3stones.hy2droid/files/hysteria.yaml`) is written for the
-  session and deleted when the tunnel stops; it, the `.tmp` file an interrupted
-  atomic write would leave behind, and the core log are all excluded from backups.
-- Exported diagnostics mask `auth` / obfs `password` and drop core log lines that
-  carry a share link. Nothing else in the app writes the secret anywhere (not the
-  notification, not logcat, not files outside the private dir).
+- The two session YAML files (`filesDir/hysteria.yaml` for the core and
+  `filesDir/tun2socks.yaml` for the tunnel engine) are written with fresh local
+  proxy credentials and deleted when the tunnel stops; they, the `.tmp` files an
+  interrupted atomic write would leave behind, and the core log are all excluded
+  from backups. The core's loopback SOCKS5/HTTP listeners require those
+  per-session credentials, so other apps cannot use them or slip past split
+  tunnelling through them.
+- Exported diagnostics mask `auth`, obfs `password`, and the local proxy
+  `username` / `password`, and drop core log lines that carry a share link.
+  Nothing else in the app writes the secret anywhere (not the notification, not
+  logcat, not files outside the private dir).
 - Any app on the device can hand the app a `hysteria2://` link — that is the
   deep-link feature. An imported profile becomes the selected one (so the power
   button and the Quick Settings tile use it) but is never connected

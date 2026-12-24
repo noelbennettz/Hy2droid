@@ -1,6 +1,8 @@
 package us.leaf3stones.hy2droid.proxy
 
 import us.leaf3stones.hy2droid.data.BlockRule
+import us.leaf3stones.hy2droid.data.HysteriaConfigBuilder
+import us.leaf3stones.hy2droid.data.ProxyCredentials
 import us.leaf3stones.hy2droid.data.SettingsStore
 import us.leaf3stones.hy2droid.data.tcpPortSpec
 import us.leaf3stones.hy2droid.data.udpPortSpec
@@ -24,6 +26,7 @@ object Tun2socksConfig {
 
     /** Render the YAML for [blockRules] (empty = no filtering at all). */
     fun build(
+        proxyAuth: ProxyCredentials,
         blockRules: List<BlockRule> = emptyList(),
         mtu: Int = SettingsStore.DEFAULT_MTU,
         /**
@@ -67,6 +70,8 @@ object Tun2socksConfig {
             "  port: ${Tun.SOCKS_PORT}",
             "  address: 127.0.0.1",
             "  udp: 'udp'",
+            "  username: ${HysteriaConfigBuilder.quote(proxyAuth.username)}",
+            "  password: ${HysteriaConfigBuilder.quote(proxyAuth.password)}",
             "",
             "misc:",
             "  tcp-buffer-size: ${SettingsStore.tcpBufferBytes(tcpBufferKb)}",

@@ -5,7 +5,7 @@ index ec02afb..50fff59 100644
 @@ -54,6 +54,14 @@ static int udp_read_write_timeout;
  static int limit_nofile;
  static int log_level;
- 
+
 +/*
 + * Destination ports that must never leave the tunnel, one bitmap per
 + * transport protocol. Filled from `misc.block-tcp` / `misc.block-udp`.
@@ -20,7 +20,7 @@ index ec02afb..50fff59 100644
 @@ -379,6 +387,43 @@ hev_config_parse_log_level (const char *value)
      return HEV_LOGGER_WARN;
  }
- 
+
 +/*
 + * Parses a comma separated list of ports and port ranges ("443,8000-8100")
 + * into the given bitmap. Malformed input stops the parse, everything already
@@ -70,7 +70,7 @@ index ec02afb..50fff59 100644
 +        else if (0 == strcmp (key, "block-udp"))
 +            hev_config_parse_block_ports (block_udp, value);
      }
- 
+
      if (tcp_rw_timeout <= 0)
 @@ -523,6 +572,8 @@ hev_config_reset (void)
      memset (log_file, 0, sizeof (log_file));
@@ -78,7 +78,7 @@ index ec02afb..50fff59 100644
      memset (&srv, 0, sizeof (srv));
 +    memset (block_tcp, 0, sizeof (block_tcp));
 +    memset (block_udp, 0, sizeof (block_udp));
- 
+
      tun_mtu = 8500;
      multi_queue = 0;
 @@ -805,3 +856,21 @@ hev_config_get_misc_log_level (void)
@@ -110,17 +110,17 @@ index 04e2e43..d3995a3 100644
 @@ -63,4 +63,7 @@ const char *hev_config_get_misc_pid_file (void);
  const char *hev_config_get_misc_log_file (void);
  int hev_config_get_misc_log_level (void);
- 
+
 +int hev_config_get_block_tcp (unsigned int port);
 +int hev_config_get_block_udp (unsigned int port);
 +
  #endif /* __HEV_CONFIG_H__ */
 diff --git a/src/hev-socks5-tunnel.c b/src/hev-socks5-tunnel.c
-index 2f0d54d..aa35762 100644
+index 2f0d54d..2748000 100644
 --- a/src/hev-socks5-tunnel.c
 +++ b/src/hev-socks5-tunnel.c
 @@ -20,6 +20,7 @@
- 
+
  #include <lwip/tcp.h>
  #include <lwip/udp.h>
 +#include <lwip/def.h>
@@ -130,7 +130,7 @@ index 2f0d54d..aa35762 100644
 @@ -208,6 +209,17 @@ tcp_accept_handler (void *arg, struct tcp_pcb *pcb, err_t err)
      if (!READ_ONCE (run))
          return ERR_RST;
- 
+
 +    /*
 +     * A blocked destination port: abort the handshake so the client sees a
 +     * reset right away (and can fall back to a protocol that works) instead
@@ -145,18 +145,42 @@ index 2f0d54d..aa35762 100644
      tcp = hev_socks5_session_tcp_new (pcb, &mutex);
      if (!tcp)
          return ERR_MEM;
-@@ -277,6 +289,17 @@ udp_recv_handler (void *arg, struct udp_pcb *pcb, struct pbuf *p,
+@@ -262,6 +274,19 @@ exit:
+     udp_remove (pcb);
+ }
+
++static void
++blocked_udp_recv_handler (void *arg, struct udp_pcb *pcb, struct pbuf *p,
++                          const ip_addr_t *addr, u16_t port)
++{
++    (void) arg;
++    (void) addr;
++    (void) port;
++    if (p)
++        pbuf_free (p);
++    udp_recv (pcb, NULL, NULL);
++    udp_remove (pcb);
++}
++
+ static void
+ udp_recv_handler (void *arg, struct udp_pcb *pcb, struct pbuf *p,
+                   const ip_addr_t *addr, u16_t port)
+@@ -277,6 +302,21 @@ udp_recv_handler (void *arg, struct udp_pcb *pcb, struct pbuf *p,
          return;
      }
- 
+
 +    /*
-+     * A blocked destination port: drop the datagram (the pbuf is freed by the
-+     * lwIP caller) and unbind the pcb, so nothing is forwarded downstream.
++     * A blocked destination port: drop the datagram before any session is
++     * created. Returning without installing a receive handler would make lwIP
++     * re-enter this path through `goto again` for the same packet (it expects
++     * the new pcb to hold the packet; removing the pcb leaves no handler to
++     * consume it). Hand the pcb to a drop handler instead: on the retry entry
++     * it frees the pbuf and unbinds the pcb.
 +     */
 +    if (hev_config_get_block_udp (lwip_ntohs (pcb->local_port))) {
 +        LOG_D ("%p udp blocked port %u", pcb,
 +               (unsigned int)lwip_ntohs (pcb->local_port));
-+        udp_remove (pcb);
++        udp_recv (pcb, blocked_udp_recv_handler, NULL);
 +        return;
 +    }
 +

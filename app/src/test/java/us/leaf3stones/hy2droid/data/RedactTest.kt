@@ -18,14 +18,21 @@ class RedactTest {
                 password: "obfspass"
             socks5:
               listen: 127.0.0.1:1080
+            socks5:
+              listen: 127.0.0.1:1080
+              username: "localuser"
+              password: "localpass"
         """.trimIndent()
 
         val redacted = Redact.config(yaml)
 
         assertTrue(redacted.contains("auth: \"***\""))
         assertTrue(redacted.contains("    password: \"***\""))
+        assertTrue(redacted.contains("  username: \"***\""))
         assertFalse(redacted.contains("s3cret"))
         assertFalse(redacted.contains("obfspass"))
+        assertFalse(redacted.contains("localuser"))
+        assertFalse(redacted.contains("localpass"))
         // Everything else survives, so the file is still readable as a config.
         assertTrue(redacted.contains("server: \"example.com:443\""))
         assertTrue(redacted.contains("type: salamander"))
@@ -53,6 +60,14 @@ class RedactTest {
         assertEquals(
             "[redacted: line contains credentials]",
             Redact.logLine("obfs-password: hunter2"),
+        )
+        assertEquals(
+            "[redacted: line contains credentials]",
+            Redact.logLine("hy2://auth@example.com:443/"),
+        )
+        assertEquals(
+            "[redacted: line contains credentials]",
+            Redact.logLine("AUTH: secret"),
         )
     }
 }

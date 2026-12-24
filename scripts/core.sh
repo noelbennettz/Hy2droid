@@ -3,7 +3,9 @@
 # Manage the Hysteria core (`app/src/main/jniLibs/*/libhysteria.so`).
 #
 #   scripts/core.sh fetch                  install the pinned core if missing/stale (Gradle calls this)
-#   scripts/core.sh fetch --pinned         same, but ignore HY2_CORE_TAG (what CI and Gradle use)
+#   scripts/core.sh fetch --pinned         same, but ignore HY2_CORE_TAG and
+#                                           verify the download against the
+#                                           recorded sha256 pins (CI/Gradle)
 #   scripts/core.sh latest                 resolve the newest upstream release
 #   scripts/core.sh upgrade [tag|latest]   install a specific (default: newest) core
 #   scripts/core.sh version                pinned version + whether the binaries match
@@ -132,6 +134,23 @@ write_props() {
 
 install_tag() {
   local tag; tag="$(normalize_tag "$1")"
+  # Pinned: only what core.properties records, verified against its checksums.
+  # `update`: the explicit `upgrade` path, the only way the pin file changes.
+  local pinned="${2:-0}"
+  local update_props="${3:-0}"
+  local recorded; recorded="$(prop HYSTERIA_VERSION)"
+  local expect_pins=0
+  if [ "$pinned" -eq 1 ]; then
+    if [ "$recorded" != "${tag#app/}" ]; then
+      echo "pinned fetch for ${tag#app/} disagrees with core.properties ($recorded)" >&2
+      return 1
+    fi
+    expect_pins=1
+  elif [ "$update_props" -eq 0 ] && [ "$recorded" = "${tag#app/}" ]; then
+    # Any fetch of the recorded version is checked against the recorded pins;
+    # only `upgrade` may move them.
+    expect_pins=1
+  fi
   local repo; repo="$(canonical_repo)"
   local base="https://github.com/$repo/releases/download/$tag"
   local mirror="${HY2_GITHUB_MIRROR:-}"
@@ -139,7 +158,7 @@ install_tag() {
   echo "==> downloading $repo $tag"
   "${CURL[@]}" "$mirror$base/hashes.txt" -o "$TMP/hashes.txt" \
     || { echo "could not download $base/hashes.txt (retried); upstream CDN problem?" >&2; return 1; }
-  local abi name want got
+  local abi name want got pin
   for abi in "${ABIS[@]}"; do
     name="hysteria-android-$(suffix "$abi")"
     "${CURL[@]}" "$mirror$base/$name" -o "$TMP/$name" \
@@ -148,11 +167,26 @@ install_tag() {
     [ -n "$want" ] || { echo "no upstream checksum for $name in $tag" >&2; return 1; }
     got="$(sha_of "$TMP/$name")"
     [ "$want" = "$got" ] || { echo "checksum mismatch for $name: expected $want got $got" >&2; return 1; }
+    if [ "$expect_pins" -eq 1 ]; then
+      pin="$(prop "sha256.$abi")"
+      [ -n "$pin" ] || { echo "core/core.properties has no pinned sha256.$abi; refusing an unpinned install" >&2; return 1; }
+      [ "$pin" = "$got" ] || { echo "checksum mismatch for $name against core/core.properties: pinned $pin got $got" >&2; return 1; }
+    fi
+  done
+  # Replace the installed binaries only after every ABI has been verified.
+  for abi in "${ABIS[@]}"; do
+    name="hysteria-android-$(suffix "$abi")"
     install -m 0755 "$TMP/$name" "$LIBDIR/$abi/libhysteria.so"
     printf '  %-12s <- %s (sha256 verified)\n' "$abi" "$name"
   done
-  write_props "$tag"
-  echo "==> core ${tag#app/} installed"
+  if [ "$update_props" -eq 1 ]; then
+    write_props "$tag"
+    echo "==> core ${tag#app/} installed"
+  elif [ "$expect_pins" -eq 1 ]; then
+    echo "==> core ${tag#app/} matches core/core.properties"
+  else
+    echo "==> core ${tag#app/} installed as a local override; core/core.properties unchanged"
+  fi
 }
 
 cmd_fetch() {
@@ -174,7 +208,7 @@ cmd_fetch() {
     echo "core ${tag#app/} already installed"
     return 0
   fi
-  install_tag "$tag"
+  install_tag "$tag" "$pinned"
 }
 
 cmd_latest() {
@@ -187,7 +221,7 @@ cmd_upgrade() {
   if [ "$want" = "latest" ] && [ -n "${HY2_CORE_TAG:-}" ]; then want="$HY2_CORE_TAG"; fi
   local tag
   if [ "$want" = "latest" ]; then tag="$(resolve_latest)"; else tag="$(normalize_tag "$want")"; fi
-  install_tag "$tag"
+  install_tag "$tag" 0 1
   cmd_version
 }
 

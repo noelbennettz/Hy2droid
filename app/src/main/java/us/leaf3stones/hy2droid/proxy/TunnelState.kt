@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import us.leaf3stones.hy2droid.data.CoreProblem
+import us.leaf3stones.hy2droid.data.ProxyCredentials
 
 /** The lifecycle state of the system VPN tunnel. */
 sealed interface TunnelState {
@@ -73,6 +74,17 @@ object TunnelStatus {
      */
     private val _restartedBySystem = MutableStateFlow(false)
     val restartedBySystem: StateFlow<Boolean> = _restartedBySystem.asStateFlow()
+
+    /**
+     * Credentials for the current run's loopback SOCKS5/HTTP listeners. Kept
+     * here so the in-app tunnel probe uses them; cleared when the tunnel stops.
+     */
+    private val _proxyAuth = MutableStateFlow<ProxyCredentials?>(null)
+    internal val proxyAuth: StateFlow<ProxyCredentials?> = _proxyAuth.asStateFlow()
+
+    internal fun setProxyAuth(value: ProxyCredentials?) {
+        _proxyAuth.value = value
+    }
 
     internal fun setState(state: TunnelState) {
         _state.value = state

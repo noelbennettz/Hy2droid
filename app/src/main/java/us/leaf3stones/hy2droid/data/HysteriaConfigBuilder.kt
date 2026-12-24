@@ -28,6 +28,8 @@ object HysteriaConfigBuilder {
     /** Build the full YAML config for [profile]. */
     fun build(
         profile: Profile,
+        /** Random per-session credentials for the local proxy listeners. */
+        proxyAuth: ProxyCredentials,
         socksPort: Int = DEFAULT_SOCKS_PORT,
         httpPort: Int = DEFAULT_HTTP_PORT,
         /**
@@ -77,8 +79,12 @@ object HysteriaConfigBuilder {
 
         sb.append("socks5:\n")
         sb.append("  listen: 127.0.0.1:").append(socksPort).append('\n')
+        sb.append("  username: ").append(quote(proxyAuth.username)).append('\n')
+        sb.append("  password: ").append(quote(proxyAuth.password)).append('\n')
         sb.append("http:\n")
         sb.append("  listen: 127.0.0.1:").append(httpPort).append('\n')
+        sb.append("  username: ").append(quote(proxyAuth.username)).append('\n')
+        sb.append("  password: ").append(quote(proxyAuth.password)).append('\n')
         sb.append("fastOpen: ").append(profile.fastOpen).append('\n')
         sb.append("lazy: ").append(lazy).append('\n')
         sb.append("quic:\n")

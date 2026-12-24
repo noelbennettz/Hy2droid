@@ -7,6 +7,8 @@ import org.junit.Test
 
 class HysteriaConfigBuilderTest {
 
+    private val proxyAuth = ProxyCredentials("user", "pass")
+
     @Test
     fun `emits all optional sections when configured`() {
         val profile = Profile(
@@ -24,7 +26,7 @@ class HysteriaConfigBuilderTest {
             fastOpen = false,
         )
 
-        val yaml = HysteriaConfigBuilder.build(profile)
+        val yaml = HysteriaConfigBuilder.build(profile, proxyAuth)
 
         assertTrue(yaml.contains("server: \"example.com:8443\""))
         assertTrue(yaml.contains("auth: \"secret\""))
@@ -36,6 +38,16 @@ class HysteriaConfigBuilderTest {
         assertTrue(yaml.contains("down: 50 mbps"))
         assertTrue(yaml.contains("fastOpen: false"))
         assertTrue(yaml.contains("listen: 127.0.0.1:1080"))
+        assertTrue(
+            yaml.contains(
+                "socks5:\n  listen: 127.0.0.1:1080\n  username: \"user\"\n  password: \"pass\"\n",
+            ),
+        )
+        assertTrue(
+            yaml.contains(
+                "http:\n  listen: 127.0.0.1:1081\n  username: \"user\"\n  password: \"pass\"\n",
+            ),
+        )
     }
 
     @Test
@@ -44,7 +56,7 @@ class HysteriaConfigBuilderTest {
         // per connection, which is what browsing notices.
         val profile = Profile(id = "1", name = "Node", server = "example.com", auth = "a")
 
-        assertTrue(HysteriaConfigBuilder.build(profile).contains("fastOpen: true"))
+        assertTrue(HysteriaConfigBuilder.build(profile, proxyAuth).contains("fastOpen: true"))
     }
 
     @Test
@@ -60,7 +72,7 @@ class HysteriaConfigBuilderTest {
             rxMbps = 100,
         )
 
-        val yaml = HysteriaConfigBuilder.build(profile)
+        val yaml = HysteriaConfigBuilder.build(profile, proxyAuth)
 
         assertFalse(yaml.contains("bandwidth:"))
         assertFalse(yaml.contains("mbps"))
@@ -76,14 +88,14 @@ class HysteriaConfigBuilderTest {
             brutal = true,
         )
 
-        assertFalse(HysteriaConfigBuilder.build(profile).contains("bandwidth:"))
+        assertFalse(HysteriaConfigBuilder.build(profile, proxyAuth).contains("bandwidth:"))
     }
 
     @Test
     fun `omits optional sections with default profile`() {
         val profile = Profile(id = "2", name = "n", server = "h:443", auth = "a")
 
-        val yaml = HysteriaConfigBuilder.build(profile)
+        val yaml = HysteriaConfigBuilder.build(profile, proxyAuth)
 
         assertFalse(yaml.contains("bandwidth:"))
         assertFalse(yaml.contains("obfs:"))
@@ -96,12 +108,12 @@ class HysteriaConfigBuilderTest {
     fun `is lazy by default and can be made eager explicitly`() {
         val profile = Profile(id = "3", name = "n", server = "h:443", auth = "a")
 
-        assertTrue(HysteriaConfigBuilder.build(profile).contains("lazy: true"))
+        assertTrue(HysteriaConfigBuilder.build(profile, proxyAuth).contains("lazy: true"))
         assertTrue(
-            HysteriaConfigBuilder.build(profile, lazy = true).contains("lazy: true"),
+            HysteriaConfigBuilder.build(profile, proxyAuth, lazy = true).contains("lazy: true"),
         )
         assertTrue(
-            HysteriaConfigBuilder.build(profile, lazy = false).contains("lazy: false"),
+            HysteriaConfigBuilder.build(profile, proxyAuth, lazy = false).contains("lazy: false"),
         )
     }
 
@@ -109,9 +121,9 @@ class HysteriaConfigBuilderTest {
     fun `path MTU discovery stays on unless it is turned off`() {
         val profile = Profile(id = "4", name = "n", server = "h:443", auth = "a")
 
-        assertFalse(HysteriaConfigBuilder.build(profile).contains("disablePathMTUDiscovery"))
+        assertFalse(HysteriaConfigBuilder.build(profile, proxyAuth).contains("disablePathMTUDiscovery"))
         assertTrue(
-            HysteriaConfigBuilder.build(profile, disablePathMtuDiscovery = true)
+            HysteriaConfigBuilder.build(profile, proxyAuth, disablePathMtuDiscovery = true)
                 .contains("quic:\n  maxIdleTimeout: 30s\n  keepAlivePeriod: 20s\n  disablePathMTUDiscovery: true\n"),
         )
     }
@@ -126,7 +138,7 @@ class HysteriaConfigBuilderTest {
             auth = "a",
         )
 
-        val yaml = HysteriaConfigBuilder.build(profile)
+        val yaml = HysteriaConfigBuilder.build(profile, proxyAuth)
 
         // Hysteria parses `server` as host:port, so a bare literal is not enough.
         assertTrue(yaml.contains("server: \"[2001:db8::1]:8443\""))

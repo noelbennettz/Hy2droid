@@ -124,4 +124,38 @@ class ProfileMergeTest {
         assertFalse(merged.fastOpen)
         assertTrue(merged.insecure)
     }
+
+    @Test
+    fun `a link cannot weaken an existing profile`() {
+        // Any app can send a blank-auth link for a known host:port. It may rename
+        // the profile, but must not flip insecure on or replace TLS/obfs settings.
+        val stored = profile("a", sni = "good.sni", obfs = "good-obfs").copy(insecure = false)
+        val incoming = profile(
+            "b",
+            auth = "",
+            name = "Renamed",
+            sni = "evil.sni",
+            obfs = "evil-obfs",
+        ).copy(insecure = true, brutal = true, txMbps = 99, rxMbps = 99)
+
+        val merged = ProfileMerge.merge(stored, incoming)
+
+        assertFalse(merged.insecure)
+        assertEquals("good.sni", merged.sni)
+        assertEquals("good-obfs", merged.obfsPassword)
+        assertEquals("Renamed", merged.name)
+        assertFalse(merged.brutal)
+        assertEquals(0, merged.txMbps)
+        assertEquals(0, merged.rxMbps)
+    }
+
+    @Test
+    fun `a same-account link cannot turn insecure on for an existing profile`() {
+        val stored = profile("a", auth = "secret").copy(insecure = false)
+        val incoming = profile("b", auth = "secret").copy(insecure = true)
+
+        val merged = ProfileMerge.merge(stored, incoming)
+
+        assertFalse(merged.insecure)
+    }
 }

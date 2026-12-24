@@ -6,8 +6,10 @@ import javax.net.ssl.SSLSocketFactory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import us.leaf3stones.hy2droid.data.HysteriaConfigBuilder
+import us.leaf3stones.hy2droid.data.ProxyCredentials
 import java.io.IOException
 import java.io.InputStream
+import java.io.OutputStream
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -45,6 +47,7 @@ data class BenchResult(
 class TunnelProbe(
     private val socksPort: Int = Tun.SOCKS_PORT,
     private val httpPort: Int = HysteriaConfigBuilder.DEFAULT_HTTP_PORT,
+    private val proxyAuth: ProxyCredentials? = TunnelStatus.proxyAuth.value,
 ) {
 
     suspend fun run(onStep: (BenchResult) -> Unit): List<BenchResult> =
@@ -83,18 +86,50 @@ class TunnelProbe(
             socket.soTimeout = TIMEOUT_MS
             val out = socket.getOutputStream()
             val input = socket.getInputStream()
-            out.write(byteArrayOf(0x05, 0x01, 0x00))
-            out.flush()
-            val greeting = ByteArray(2)
-            readFully(input, greeting)
-            if (greeting[0] != 0x05.toByte() || greeting[1] != 0x00.toByte()) {
-                throw IOException("SOCKS5 method rejected")
-            }
+            socksHandshake(out, input)
             out.write(if (isIpv4(host)) ipv4Request(host, port) else domainRequest(host, port))
             out.flush()
             val reply = ByteArray(4)
             readFully(input, reply)
             if (reply[1] != 0x00.toByte()) throw IOException("SOCKS5 CONNECT failed: ${reply[1]}")
+        }
+    }
+
+    /** Greeting and, when the listener requires it, RFC 1929 username/password auth. */
+    private fun socksHandshake(out: OutputStream, input: InputStream) {
+        if (proxyAuth != null) {
+            out.write(byteArrayOf(0x05, 0x02, 0x00, 0x02))
+        } else {
+            out.write(byteArrayOf(0x05, 0x01, 0x00))
+        }
+        out.flush()
+        val greeting = ByteArray(2)
+        readFully(input, greeting)
+        if (greeting[0] != 0x05.toByte()) throw IOException("SOCKS5 greeting failed")
+        when (greeting[1]) {
+            0x00.toByte() -> return
+            0x02.toByte() -> {
+                val auth = proxyAuth ?: throw IOException("SOCKS5 authentication required")
+                val user = auth.username.toByteArray(Charsets.UTF_8)
+                val pass = auth.password.toByteArray(Charsets.UTF_8)
+                if (user.isEmpty() || user.size > 255 || pass.isEmpty() || pass.size > 255) {
+                    throw IOException("SOCKS5 credentials too long")
+                }
+                val request = ByteArray(3 + user.size + pass.size)
+                request[0] = 0x01
+                request[1] = user.size.toByte()
+                System.arraycopy(user, 0, request, 2, user.size)
+                request[2 + user.size] = pass.size.toByte()
+                System.arraycopy(pass, 0, request, 3 + user.size, pass.size)
+                out.write(request)
+                out.flush()
+                val reply = ByteArray(2)
+                readFully(input, reply)
+                if (reply[0] != 0x01.toByte() || reply[1] != 0x00.toByte()) {
+                    throw IOException("SOCKS5 authentication failed")
+                }
+            }
+            else -> throw IOException("SOCKS5 method rejected: ${greeting[1]}")
         }
     }
 
@@ -215,12 +250,19 @@ class TunnelProbe(
             plain.connect(InetSocketAddress(InetAddress.getByName(LOOPBACK), httpPort), TIMEOUT_MS)
             plain.soTimeout = TIMEOUT_MS
             val authority = "$TARGET_HOST:$TARGET_PORT"
+            val authHeader = proxyAuth?.let {
+                "Proxy-Authorization: ${it.basicAuthHeader()}\r\n"
+            }.orEmpty()
             plain.getOutputStream().apply {
-                write("CONNECT $authority HTTP/1.1\r\nHost: $authority\r\n\r\n".toByteArray())
+                write("CONNECT $authority HTTP/1.1\r\nHost: $authority\r\n${authHeader}\r\n".toByteArray())
                 flush()
             }
-            // Drain the proxy's response up to the blank line.
+            // Check the status line, then drain headers up to the blank line.
             val input = plain.getInputStream()
+            val status = readLine(input) ?: throw IOException("proxy closed the CONNECT")
+            if (!status.startsWith("HTTP/1.1 200") && !status.startsWith("HTTP/1.0 200")) {
+                throw IOException("proxy CONNECT failed: $status")
+            }
             while (true) {
                 val line = readLine(input) ?: throw IOException("proxy closed the CONNECT")
                 if (line.isEmpty()) break

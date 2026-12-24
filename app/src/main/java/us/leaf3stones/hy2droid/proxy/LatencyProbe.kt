@@ -6,7 +6,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import us.leaf3stones.hy2droid.data.HysteriaConfigBuilder
 import us.leaf3stones.hy2droid.data.Profile
+import us.leaf3stones.hy2droid.data.ProxyCredentials
 import java.io.File
+import java.io.OutputStream
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -40,6 +42,7 @@ class LatencyProbe(private val context: Context) {
         // secret) in the cache dir; every probe clears out the previous ones.
         clearStaleConfigs()
         val (socksPort, httpPort) = freePorts() ?: return@withContext null
+        val proxyAuth = ProxyCredentials.random()
         val configFile = File(context.cacheDir, "$CONFIG_PREFIX${UUID.randomUUID()}.yaml")
         // Register before the file exists on disk, so a concurrent probe's cleanup
         // can never remove a config this one is about to write.
@@ -51,8 +54,9 @@ class LatencyProbe(private val context: Context) {
             configFile.writeText(
                 HysteriaConfigBuilder.build(
                     profile,
-                    socksPort,
-                    httpPort,
+                    proxyAuth,
+                    socksPort = socksPort,
+                    httpPort = httpPort,
                     lazy = true,
                     disablePathMtuDiscovery = disablePathMtuDiscovery,
                 ),
@@ -63,7 +67,7 @@ class LatencyProbe(private val context: Context) {
                     Log.w(TAG, "Probe core never listened on 127.0.0.1:$httpPort")
                     return@withContext null
                 }
-                PROBE_TARGETS.firstNotNullOfOrNull { roundTrip(httpPort, it) }
+                PROBE_TARGETS.firstNotNullOfOrNull { roundTrip(httpPort, it, proxyAuth) }
             } finally {
                 // Disposable: it is never reused, and a leftover client would
                 // keep the QUIC session alive and retry on a flaky network.
@@ -113,7 +117,7 @@ class LatencyProbe(private val context: Context) {
     }
 
     /** Time from request write to first response byte, or `null` on error/timeout. */
-    private fun roundTrip(httpPort: Int, target: String): Int? = try {
+    private fun roundTrip(httpPort: Int, target: String, proxyAuth: ProxyCredentials): Int? = try {
         val host = URI(target).host
         Socket().use { socket ->
             socket.tcpNoDelay = true
@@ -122,6 +126,7 @@ class LatencyProbe(private val context: Context) {
             val request = buildString {
                 append("GET ").append(target).append(" HTTP/1.1\r\n")
                 append("Host: ").append(host).append("\r\n")
+                append("Proxy-Authorization: ").append(proxyAuth.basicAuthHeader()).append("\r\n")
                 append("User-Agent: Hy2droid-latency\r\n")
                 append("Connection: close\r\n\r\n")
             }

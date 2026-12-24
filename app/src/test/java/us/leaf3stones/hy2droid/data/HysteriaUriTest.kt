@@ -56,6 +56,14 @@ class HysteriaUriTest {
     }
 
     @Test
+    fun `out-of-range port falls back to the default`() {
+        val high = requireNotNull(HysteriaUri.parse("hysteria2://pass@example.com:70000"))
+        val zero = requireNotNull(HysteriaUri.parse("hysteria2://pass@example.com:0"))
+        assertEquals(443, high.port)
+        assertEquals(443, zero.port)
+    }
+
+    @Test
     fun `parses bandwidth from third-party links and enables Brutal`() {
         val profile = HysteriaUri.parse(
             "hysteria2://pass@example.com:443/?sni=s&up=20&down=100#Fast",

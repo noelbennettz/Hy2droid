@@ -68,7 +68,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          bash scripts/core.sh fetch
+          bash scripts/core.sh fetch --pinned
           bash scripts/core.sh verify
 
       - name: Run connected tests (API 30)
@@ -133,7 +133,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          bash scripts/core.sh fetch
+          bash scripts/core.sh fetch --pinned
           bash scripts/core.sh verify
 
       - name: Run connected tests (API 36)

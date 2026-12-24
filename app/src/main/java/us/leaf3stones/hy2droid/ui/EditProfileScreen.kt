@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import us.leaf3stones.hy2droid.R
 import us.leaf3stones.hy2droid.data.Profile
@@ -123,6 +124,8 @@ fun EditProfileScreen(
                 onValueChange = { auth = it },
                 label = { Text(stringResource(R.string.field_auth)) },
                 singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
@@ -137,6 +140,8 @@ fun EditProfileScreen(
                 onValueChange = { obfs = it },
                 label = { Text(stringResource(R.string.field_obfs)) },
                 singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 modifier = Modifier.fillMaxWidth(),
             )
             SwitchRow(

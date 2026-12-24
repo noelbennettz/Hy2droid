@@ -38,7 +38,9 @@ object HysteriaUri {
         // `URI.host` keeps the brackets of an IPv6 literal; the stored server is
         // the bare address, and `Profile.authority` adds the brackets back.
         val host = Profile.normalizeServer(uri.host ?: return null)
-        val port = if (uri.port > 0) uri.port else DEFAULT_PORT
+        // A hand-written or malformed link can carry a port outside the valid
+        // range; treat it like a missing one instead of handing it to the core.
+        val port = uri.port.takeIf { it in 1..65535 } ?: DEFAULT_PORT
         // `URI.userInfo` and `URI.fragment` are already percent-decoded; decoding
         // them again would turn a literal `+` into a space and `%41` into `A`.
         val auth = uri.userInfo.orEmpty()
