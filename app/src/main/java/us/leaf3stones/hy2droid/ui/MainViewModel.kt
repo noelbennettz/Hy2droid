@@ -81,11 +81,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val fakeIcmp: StateFlow<Boolean> = settings.fakeIcmp
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
-    /** True once the Android 17 local-network permission prompt has been shown. */
-    val localNetworkAsked: StateFlow<Boolean> = settings.localNetworkAsked
-        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
-
-
     val blockRules: StateFlow<List<BlockRule>> = settings.blockRules
         .stateIn(viewModelScope, SharingStarted.Eagerly, DEFAULT_BLOCK_RULES)
 
@@ -222,11 +217,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setFakeIcmp(enabled: Boolean) {
         viewModelScope.launch { settings.setFakeIcmp(enabled) }
-    }
-
-    /** Remember that the local-network prompt was shown, so it is not repeated. */
-    fun markLocalNetworkAsked() {
-        viewModelScope.launch { settings.markLocalNetworkAsked() }
     }
 
     fun setBlockRules(rules: List<BlockRule>) {

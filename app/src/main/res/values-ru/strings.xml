@@ -175,6 +175,9 @@
     <string name="error_tun2socks_start">Не удалось запустить tun2socks: %1$s</string>
     <string name="error_tun2socks_failed">Не удалось запустить движок туннеля. Повторите попытку.</string>
     <string name="error_core_exited">Ядро Hysteria неожиданно остановилось (код %1$d).</string>
+    <string name="local_network_title">Нужно разрешение на локальную сеть</string>
+    <string name="local_network_message">Android 17 блокирует подключения к адресам локальной сети, и этот узел один из них. Разрешите «Устройства рядом» для Hy2droid и подключитесь снова.</string>
+    <string name="local_network_settings">Открыть настройки</string>
     <string name="settings_licenses">Открытые лицензии</string>
     <string name="settings_licenses_summary">Все библиотеки и нативные компоненты в приложении</string>
     <string name="licenses_title">Открытые лицензии</string>

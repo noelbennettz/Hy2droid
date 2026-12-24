@@ -177,6 +177,9 @@
     <string name="error_tun2socks_start">無法啟動 tun2socks：%1$s</string>
     <string name="error_tun2socks_failed">無法啟動通道引擎，請再試一次。</string>
     <string name="error_core_exited">Hysteria 核心意外停止（代碼 %1$d）。</string>
+    <string name="local_network_title">需要本機網路權限</string>
+    <string name="local_network_message">Android 17 會封鎖連線到區域網路位址，而這個節點就是其中之一。請為 Hy2droid 允許「附近的裝置」，然後重新連線。</string>
+    <string name="local_network_settings">開啟設定</string>
     <string name="settings_licenses">開放原始碼授權</string>
     <string name="settings_licenses_summary">App 裡用到的每個函式庫與原生元件</string>
     <string name="licenses_title">開放原始碼授權</string>

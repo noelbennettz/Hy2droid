@@ -240,9 +240,14 @@ except 53.
   `fc00::/7`, `fe80::/10` and `ff00::/8` outside the VPN, so NAS boxes, printers,
   router admin pages and casting discovery (mDNS/SSDP) keep working
   (`app/src/main/java/us/leaf3stones/hy2droid/data/LanRanges.kt`).
-- On Android 17+ the app also declares `ACCESS_LOCAL_NETWORK`, asked once on the
-  first connect, for nodes hosted on the home LAN (see
-  [Security notes](#security-notes)).
+- On Android 17+ the app also declares `ACCESS_LOCAL_NETWORK`. Connecting to a
+  node with a local-network address (RFC1918, link-local, CGNAT/tailnet,
+  `fc00::/7`, `fe80::/10`, multicast, a `.local`/`.lan`/`.home`/`.internal`
+  name or a single-label host) requests the grant when it is missing
+  (`app/src/main/java/us/leaf3stones/hy2droid/data/LocalNetwork.kt`). If the
+  request is refused, a dialog explains why and links to the system app
+  settings, and the VPN service refuses to start that node loudly instead of
+  showing Connected with no traffic path (see [Security notes](#security-notes)).
 
 ## Languages
 
@@ -821,9 +826,11 @@ only in the app's storage. Copy the share links out first if you might come back
   permissions are `ACCESS_NETWORK_STATE` (handover detection), `CAMERA` (the QR
   scanner, only while it is open), `POST_NOTIFICATIONS`, `FOREGROUND_SERVICE` and
   `FOREGROUND_SERVICE_SPECIAL_USE` (the foreground service a VPN has to be), and
-  `ACCESS_LOCAL_NETWORK` on Android 17+ (asked once on the first connect, for nodes
-  hosted on the home LAN). The manifest declares nothing else: no analytics,
-  crash-reporting or ad SDK, and no update check.
+  `ACCESS_LOCAL_NETWORK` on Android 17+ (requested when connecting to a node
+  with a local-network address; if denied, the app explains and links to the
+  system app settings, and the service fails instead of showing Connected). The
+  manifest declares nothing else: no analytics, crash-reporting or ad SDK, and no
+  update check.
 
 ## Troubleshooting and diagnostics
 

@@ -58,8 +58,10 @@ server with the `+` button: *Import from link* reads a `hysteria2://` link from
 the clipboard, *Scan QR code* opens the camera, and *Enter manually* opens the
 editor. Opening the link on the device also works: the browser hands it to the
 app, which imports it without a form. Then press the power button and accept the
-VPN consent dialog, which appears once per app. The query parameters of a share
-link (`sni`, `obfs`, …) are optional; the server and password are not:
+VPN consent dialog, which appears once per app. On Android 17, a node with a
+local-network address also needs the Nearby devices permission, requested when
+you connect; if it is refused, the dialog opens the app's system settings page.
+The query parameters of a share link (`sni`, `obfs`, …) are optional; the server and password are not:
 
 ```
 hysteria2://password@server.example.com:443/?sni=server.example.com&obfs=salamander&obfs-password=secret&insecure=1#My%20node

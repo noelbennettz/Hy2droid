@@ -175,6 +175,9 @@
     <string name="error_tun2socks_start">Impossible de démarrer tun2socks : %1$s</string>
     <string name="error_tun2socks_failed">Impossible de démarrer le moteur du tunnel. Réessayez.</string>
     <string name="error_core_exited">Le cœur Hysteria s\'est arrêté de façon inattendue (code %1$d).</string>
+    <string name="local_network_title">Autorisation de réseau local requise</string>
+    <string name="local_network_message">Android 17 bloque les connexions aux adresses du réseau local, et ce nœud en fait partie. Autorisez « Appareils à proximité » pour Hy2droid, puis reconnectez-vous.</string>
+    <string name="local_network_settings">Ouvrir les réglages</string>
     <string name="settings_licenses">Licences open source</string>
     <string name="settings_licenses_summary">Toutes les bibliothèques et composants natifs de l\'application</string>
     <string name="licenses_title">Licences open source</string>

@@ -41,9 +41,6 @@ class SettingsStore(private val context: Context) {
     private val keyLocalDns = booleanPreferencesKey("answer_dns_locally")
     private val keyTcpBuffer = intPreferencesKey("tcp_buffer_kb")
     private val keyFakeIcmp = booleanPreferencesKey("answer_ping_locally")
-    private val keyLocalNetworkAsked = booleanPreferencesKey("local_network_permission_asked")
-
-
 
     /** Package names excluded from the VPN (split-tunneling bypass). */
     val excluded: Flow<Set<String>> = context.settingsDataStore.data
@@ -207,19 +204,6 @@ class SettingsStore(private val context: Context) {
     suspend fun setFakeIcmp(enabled: Boolean) {
         context.settingsDataStore.edit { it[keyFakeIcmp] = enabled }
     }
-
-    /**
-     * Whether the Android 17 local-network permission prompt was already shown
-     * once. Asked on the first connect instead of at launch, because only a
-     * profile whose server lives on the LAN needs the grant.
-     */
-    val localNetworkAsked: Flow<Boolean> = context.settingsDataStore.data
-        .map { it[keyLocalNetworkAsked] ?: false }
-
-    suspend fun markLocalNetworkAsked() {
-        context.settingsDataStore.edit { it[keyLocalNetworkAsked] = true }
-    }
-
 
     suspend fun setBlockRules(rules: List<BlockRule>) {
         context.settingsDataStore.edit { it[keyBlockRules] = encode(rules.encodeRules().toSet()) }

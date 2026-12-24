@@ -4,9 +4,11 @@ import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -32,6 +34,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import us.leaf3stones.hy2droid.R
 import us.leaf3stones.hy2droid.data.HysteriaUri
+import us.leaf3stones.hy2droid.data.LocalNetwork
 import us.leaf3stones.hy2droid.data.Profile
 import us.leaf3stones.hy2droid.ui.theme.Hy2droidTheme
 
@@ -111,7 +114,6 @@ private fun AppRoot(
     vm: MainViewModel = viewModel(),
 ) {
     val dynamicColor by vm.dynamicColor.collectAsState()
-    val localNetworkAsked by vm.localNetworkAsked.collectAsState()
     val pendingLink by incomingLink.collectAsState()
     val context = LocalContext.current
 
@@ -161,6 +163,7 @@ private fun AppRoot(
         var licensesOpen by rememberSaveable { mutableStateOf(false) }
         var scannerOpen by rememberSaveable { mutableStateOf(false) }
         var addMenuOpen by rememberSaveable { mutableStateOf(false) }
+        var localNetworkDialog by rememberSaveable { mutableStateOf(false) }
 
         // The editor works on the stored profile: the ViewModel survives a
         // rotation, so this resolves on the first frame after one.
@@ -233,24 +236,29 @@ private fun AppRoot(
             }
         }
 
-        // Android 17 gates sockets to a local-network destination (a node on the
-        // home LAN, a .local name) behind a runtime grant, and a Hysteria server
-        // is allowed to be one. Asked once, on the first connect; a denial still
-        // lets public nodes work, so the connect attempt continues either way.
+        // Android 17 blocks sockets to a local-network destination (a node on the
+        // home LAN, a CGNAT/tailnet range, a .local name) until the user grants
+        // ACCESS_LOCAL_NETWORK. Ask when the chosen node is such an address; if
+        // the grant is refused, say why and offer the system settings page instead
+        // of starting a tunnel that can never reach its server.
         val localNetworkPermission = rememberLauncherForActivityResult(
             ActivityResultContracts.RequestPermission(),
-        ) {
+        ) { granted ->
             val id = pendingProfileId
             pendingProfileId = null
-            if (id != null) connectWithVpnPermission(id)
+            if (granted && id != null) {
+                connectWithVpnPermission(id)
+            } else if (!granted) {
+                localNetworkDialog = true
+            }
         }
 
         fun requestConnect(profile: Profile) {
             val needsLocalNetwork = Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN &&
+                LocalNetwork.requiresPermission(profile.server) &&
                 ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) !=
                 PackageManager.PERMISSION_GRANTED
-            if (needsLocalNetwork && !localNetworkAsked) {
-                vm.markLocalNetworkAsked()
+            if (needsLocalNetwork) {
                 pendingProfileId = profile.id
                 localNetworkPermission.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
             } else {
@@ -347,6 +355,33 @@ private fun AppRoot(
                 confirmButton = {
                     TextButton(onClick = { alwaysOnWarning = false }) {
                         Text(stringResource(R.string.action_close))
+                    }
+                },
+            )
+        }
+
+        if (localNetworkDialog) {
+            AlertDialog(
+                onDismissRequest = { localNetworkDialog = false },
+                title = { Text(stringResource(R.string.local_network_title)) },
+                text = { Text(stringResource(R.string.local_network_message)) },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            localNetworkDialog = false
+                            val intent = Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.fromParts("package", context.packageName, null),
+                            )
+                            context.startActivity(intent)
+                        },
+                    ) {
+                        Text(stringResource(R.string.local_network_settings))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { localNetworkDialog = false }) {
+                        Text(stringResource(R.string.action_cancel))
                     }
                 },
             )

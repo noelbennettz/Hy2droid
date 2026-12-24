@@ -175,6 +175,9 @@
     <string name="error_tun2socks_start">No se pudo iniciar tun2socks: %1$s</string>
     <string name="error_tun2socks_failed">No se pudo iniciar el motor del túnel. Inténtalo de nuevo.</string>
     <string name="error_core_exited">El núcleo Hysteria se detuvo inesperadamente (código %1$d).</string>
+    <string name="local_network_title">Se necesita permiso de red local</string>
+    <string name="local_network_message">Android 17 bloquea las conexiones a direcciones de red local, y este nodo es una. Permite «Dispositivos cercanos» para Hy2droid y vuelve a conectar.</string>
+    <string name="local_network_settings">Abrir ajustes</string>
     <string name="settings_licenses">Licencias de código abierto</string>
     <string name="settings_licenses_summary">Todas las bibliotecas y componentes nativos de la app</string>
     <string name="licenses_title">Licencias de código abierto</string>

@@ -48,6 +48,7 @@ import us.leaf3stones.hy2droid.data.CoreDiagnosis
 import us.leaf3stones.hy2droid.data.CoreVersion
 import us.leaf3stones.hy2droid.data.HysteriaConfigBuilder
 import us.leaf3stones.hy2droid.data.LanRanges
+import us.leaf3stones.hy2droid.data.LocalNetwork
 import us.leaf3stones.hy2droid.data.ProfileStore
 import us.leaf3stones.hy2droid.data.ProxyCredentials
 import us.leaf3stones.hy2droid.data.Redact
@@ -318,6 +319,18 @@ class Hysteria2VpnService : VpnService() {
             // Tear down without stopSelf(): the service must stay alive to build
             // the new tunnel (and the foreground notification stays posted).
             teardownTunnel()
+        }
+        // The UI asks for ACCESS_LOCAL_NETWORK before calling connect, but a tile
+        // tap or an always-on restart bypasses the Activity. Without the grant
+        // Android 17 drops every packet to this node, so fail loudly rather than
+        // showing Connected with no traffic path.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN &&
+            LocalNetwork.requiresPermission(profile.server) &&
+            ContextCompat.checkSelfPermission(applicationContext, Manifest.permission.ACCESS_LOCAL_NETWORK) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            fail(getString(R.string.local_network_message))
+            return
         }
         shuttingDown = false
         coreStoppedByUs = false

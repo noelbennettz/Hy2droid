@@ -183,6 +183,9 @@
     <string name="error_tun2socks_start">Failed to start tun2socks: %1$s</string>
     <string name="error_tun2socks_failed">Could not start the tunnel engine. Please try again.</string>
     <string name="error_core_exited">The Hysteria core stopped unexpectedly (code %1$d).</string>
+    <string name="local_network_title">Local network permission needed</string>
+    <string name="local_network_message">Android 17 blocks connections to local network addresses, and this node is one. Allow Nearby devices for Hy2droid, then connect again.</string>
+    <string name="local_network_settings">Open settings</string>
     <string name="settings_licenses">Open source licenses</string>
     <string name="settings_licenses_summary">Every library and native component inside the app</string>
     <string name="licenses_title">Open source licenses</string>
