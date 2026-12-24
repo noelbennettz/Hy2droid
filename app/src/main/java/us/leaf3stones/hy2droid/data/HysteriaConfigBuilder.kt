@@ -8,6 +8,8 @@ package us.leaf3stones.hy2droid.data
  * no longer break or inject into the document. Optional sections (obfs, TLS,
  * bandwidth) are only emitted when they carry information, so the defaults fall
  * back to Hysteria's own defaults (e.g. BBR when no bandwidth hint is set).
+ * The local SOCKS5 and HTTP listeners always get [proxyAuth], so other apps
+ * sharing the device's loopback cannot use them.
  *
  * Pure Kotlin with no Android dependencies: unit-testable on the JVM.
  */

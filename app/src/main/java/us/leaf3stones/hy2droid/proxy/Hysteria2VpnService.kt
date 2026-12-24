@@ -166,11 +166,21 @@ class Hysteria2VpnService : VpnService() {
             // unexpected exception (notification, JNI, DataStore) would take the
             // whole app down instead of surfacing as a failed tunnel.
             Log.e(TAG, "Unhandled error in the VPN service", error)
-            runCatching {
+            try {
                 updateState(TunnelState.Error(error.message ?: getString(R.string.status_error)))
+            } catch (_: Throwable) {
+                // Surface the tunnel failure even if updating state itself failed.
             }
-            runCatching { teardown() }
-            runCatching { stopForegroundSafely() }
+            try {
+                teardown()
+            } catch (_: Throwable) {
+                // Best effort during an already failing service.
+            }
+            try {
+                stopForegroundSafely()
+            } catch (_: Throwable) {
+                // Best effort during an already failing service.
+            }
             stopSelf()
         },
     )

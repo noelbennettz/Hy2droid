@@ -133,7 +133,8 @@ repository.
   without the editor.
 - **Export logs** (Settings → Diagnostics): one zip with the app log buffer, the
   persisted core log, a build and device summary, and the running config with the
-  `auth` and obfs passwords masked. It needs no storage permission.
+  `auth`, obfs `password` and local proxy credentials masked. It needs no
+  storage permission.
 - **About** (Settings → About): app version, the core version read from the bundled
   binary, and links to the repository, the issues and the licence.
 - Always-on VPN: a system-initiated start connects normally instead of being
@@ -333,7 +334,7 @@ code. See
 | Path | Contents |
 | --- | --- |
 | `app/src/main/java/us/leaf3stones/hy2droid/ui` | Compose UI (home, profile editor, settings, split tunnel, blocked traffic, QR scanner) |
-| `app/src/main/java/us/leaf3stones/hy2droid/data` | `Profile`, `ProfileStore`, `SettingsStore`, `BlockRule`, `HysteriaConfigBuilder`, `HysteriaUri`, `ProfileOrdering`, `ProfileMerge`, `Redact`, `DiagnosticsExporter`, `ConfigFile`, `CoreVersion`, `LanRanges` |
+| `app/src/main/java/us/leaf3stones/hy2droid/data` | `Profile`, `ProfileStore`, `SettingsStore`, `BlockRule`, `HysteriaConfigBuilder`, `HysteriaUri`, `ProfileOrdering`, `ProfileMerge`, `ProxyCredentials`, `Redact`, `DiagnosticsExporter`, `ConfigFile`, `CoreVersion`, `LanRanges` |
 | `app/src/main/java/us/leaf3stones/hy2droid/proxy` | `Hysteria2VpnService`, `VpnTileService`, `TunnelStatus` (`TunnelState.kt`), `Tun`, `Tun2socksConfig`, `DnsMode`, `NetworkSwitch`, `LatencyProbe`, `TunnelProbe`, `CoreLog` |
 | `app/src/main/res` | `values/strings.xml` and the six translations, `xml/locales_config.xml`, the backup rules |
 | `app/src/main/jniLibs` | `libtun2socks.so` (committed, see `native/tun2socks/`); `libhysteria.so` is downloaded at build time |

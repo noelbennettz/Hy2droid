@@ -28,8 +28,9 @@ object Redact {
         if (sensitive(line)) REDACTED_LINE else line
 
     /**
-     * Mask the `auth` and obfuscation `password` scalars of a Hysteria YAML
-     * document while keeping the shape (indentation, key order) readable.
+     * Mask the `auth`, obfuscation `password`, and local proxy `username` /
+     * `password` scalars of a Hysteria YAML document while keeping the shape
+     * (indentation, key order) readable.
      */
     fun config(yaml: String): String = yaml.lines().joinToString("\n") { line ->
         val indent = line.takeWhile { it == ' ' || it == '\t' }

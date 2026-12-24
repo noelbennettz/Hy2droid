@@ -19,6 +19,9 @@ import us.leaf3stones.hy2droid.data.udpPortSpec
  * ranges, comma separated), which the patched tunnel refuses locally: a blocked
  * TCP port is answered with a RST, a blocked UDP port is dropped. Nothing of a
  * blocked flow ever reaches the Hysteria core.
+ *
+ * The `socks5` block also carries the per-session credentials, so the engine
+ * authenticates to the same core listener that other apps cannot use.
  */
 object Tun2socksConfig {
     /** File name (under `filesDir`) the native library reads. */

@@ -225,7 +225,11 @@ class TunnelProbe(
                 total += read
             }
         } finally {
-            runCatching { tls?.close() ?: raw.close() }
+            try {
+                tls?.close() ?: raw.close()
+            } catch (_: Throwable) {
+                // Both sockets may already be closed.
+            }
         }
         val ms = (System.nanoTime() - started) / 1_000_000
         val mbps = if (ms > 0) total * 8.0 / ms / 1000.0 else 0.0
@@ -274,7 +278,11 @@ class TunnelProbe(
             tls.startHandshake()
             block(tls)
         } finally {
-            runCatching { tls?.close() ?: plain.close() }
+            try {
+                tls?.close() ?: plain.close()
+            } catch (_: Throwable) {
+                // Both sockets may already be closed.
+            }
         }
     }
 
