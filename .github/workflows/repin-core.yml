@@ -1,0 +1,121 @@
+name: repin-core
+
+# Moves the bundled Hysteria core pin (`core/core.properties`) to another
+# upstream release and opens a pull request carrying the new checksums and the
+# three files that repeat the version. Manual only: build.yml and release.yml
+# still install only the pin recorded in core.properties, so no build can move
+# the pin on its own.
+on:
+  workflow_dispatch:
+    inputs:
+      core_tag:
+        description: 'Upstream Hysteria release tag (app/vX.Y.Z, vX.Y.Z or X.Y.Z), or latest'
+        required: true
+        default: 'latest'
+
+permissions:
+  contents: write
+  pull-requests: write
+  # Dispatching build/connected on the new branch and the run cleanup step both
+  # need this.
+  actions: write
+
+jobs:
+  repin:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Re-pin core and update the version mentions
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_TAG: ${{ inputs.core_tag }}
+        run: bash scripts/repin-core.sh "$INPUT_TAG"
+
+      - name: Detect whether the pin moved
+        id: pin
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/^HYSTERIA_VERSION=//p' core/core.properties | head -n1)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if git diff --quiet; then
+            echo "Core is already pinned to $version; nothing to open."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Commit, push and open the pull request
+        id: pr
+        if: steps.pin.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.pin.outputs.version }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          export GH_REPO="$GITHUB_REPOSITORY"
+          old="$(git show HEAD:core/core.properties | sed -n 's/^HYSTERIA_VERSION=//p' | head -n1)"
+          repo="$(sed -n 's/^HYSTERIA_REPO=//p' core/core.properties | head -n1)"
+          branch="repin-core/${VERSION}"
+          git config user.name "noelbennettz"
+          git config user.email "351830989+noelbennettz@users.noreply.github.com"
+          git switch -c "$branch"
+          git add core/core.properties NOTICE README.md .github/ISSUE_TEMPLATE/bug_report.yml
+          git commit -s \
+            -m "core: pin Hysteria ${VERSION}" \
+            -m "Upstream release: https://github.com/${repo}/releases/tag/app/${VERSION}" \
+            -m "core/core.properties carries the new per-ABI SHA-256 values verified against upstream hashes.txt; NOTICE, the README core badge and the bug-report placeholder follow the new version." \
+            -m "Opened by .github/workflows/repin-core.yml (${RUN_URL})."
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
+            git fetch origin "$branch"
+            git push origin "HEAD:refs/heads/$branch" --force-with-lease
+          else
+            git push origin "HEAD:refs/heads/$branch"
+          fi
+          title="core: pin Hysteria ${VERSION}"
+          body="$(cat <<EOF
+          Re-pins the bundled Hysteria core from ${old} to ${VERSION}.
+
+          - \`core/core.properties\`: version and per-ABI SHA-256, checked against upstream \`hashes.txt\`
+          - \`NOTICE\`, the README core badge and the bug-report placeholder name the new version
+
+          Upstream release: https://github.com/${repo}/releases/tag/app/${VERSION}
+
+          Opened by \`.github/workflows/repin-core.yml\` (${RUN_URL}).
+          EOF
+          )"
+          number="$(gh pr list --head "$branch" --json number --jq '.[0].number // empty')"
+          if [ -n "$number" ]; then
+            gh pr edit "$number" --title "$title" --body "$body"
+          else
+            url="$(gh pr create --base main --head "$branch" --title "$title" --body "$body")"
+            number="${url##*/}"
+          fi
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+          echo "Pull request #$number: $title"
+
+      - name: Start the build and connected runs on the branch
+        if: steps.pin.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRANCH: ${{ steps.pr.outputs.branch }}
+        run: |
+          set -euo pipefail
+          export GH_REPO="$GITHUB_REPOSITORY"
+          # A pull request opened with GITHUB_TOKEN does not trigger other
+          # workflows; workflow_dispatch is the exception, so start the same
+          # gates on the branch explicitly instead of leaving the PR unchecked.
+          gh workflow run build.yml --ref "$BRANCH"
+          gh workflow run connected.yml --ref "$BRANCH"
+
+      - name: Prune old workflow runs
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash scripts/prune-runs.sh 3

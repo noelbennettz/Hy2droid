@@ -347,9 +347,10 @@ code. See
 | `native/LICENSES.tsv` | One row per bundled native component: version source, licence asset, upstream, SPDX id |
 | `core/core.properties` | Pinned Hysteria core version + per-ABI checksums |
 | `scripts/core.sh` | Fetch / verify / upgrade the core |
+| `scripts/repin-core.sh` | Move the core pin and update the files that repeat its version |
 | `scripts/tun2socks.sh` | Rebuild `libtun2socks.so` from the pinned upstream tag + patches |
 | `scripts/prune-runs.sh` | Delete all but the newest three runs of the workflow calling it |
-| `.github/workflows` | `build.yml` (debug + unit tests + lint), `connected.yml` (instrumentation tests on an emulator), `release.yml` (signed release), `native.yml` (rebuild `libtun2socks.so`) |
+| `.github/workflows` | `build.yml` (debug + unit tests + lint), `connected.yml` (instrumentation tests on an emulator), `release.yml` (signed release), `native.yml` (rebuild `libtun2socks.so`), `repin-core.yml` (open a pull request moving the core pin) |
 | `.github/ISSUE_TEMPLATE` | Issue forms: `bug_report.yml` (version, device, Test tunnel result, exported logs), `feature_request.yml` (scope checkboxes), and `config.yml` (contact links; blank issues are off) |
 | `app/src/androidTest` | Instrumentation tests: settings screen, licences data, share-link parsing |
 
@@ -429,7 +430,7 @@ loaded.
 | `scripts/core.sh verify` | Verify the binaries against the manifest, including 16 KB LOAD alignment on the 64-bit ABIs (run in CI) |
 | `scripts/core.sh hashes` | Print the per-ABI checksums |
 
-Every workflow installs the core the same way, `scripts/core.sh fetch --pinned`,
+Every build workflow installs the core the same way, `scripts/core.sh fetch --pinned`,
 and then runs `scripts/core.sh verify`. Nothing in `build.yml` or `release.yml`
 can move the pin: neither workflow offers a `latest` option or a `core_tag` input,
 because a build that fetched the newest upstream release would not be
@@ -437,13 +438,30 @@ reproducible and could bundle a core nobody reviewed. The debug APK and the
 released APK therefore contain the same core as the commit they were built from.
 
 Moving the pin is a normal change to `core/core.properties` (version plus the
-four SHA-256 values), produced by:
+four SHA-256 values) and to the three files that repeat the version. The manual
+`.github/workflows/repin-core.yml` workflow runs the whole step from a tag you
+enter (`app/vX.Y.Z`, `vX.Y.Z`, `X.Y.Z` or `latest`): it checks out `main`, runs
+`scripts/repin-core.sh`, commits the result on `repin-core/vX.Y.Z` with a
+sign-off, opens a pull request that links the upstream release, and dispatches
+`build.yml` and `connected.yml` on the branch. A pull request opened with
+`GITHUB_TOKEN` does not trigger other workflows, which is why those two are
+dispatched explicitly. When the pin already names the requested version the
+workflow stops without committing.
+
+The same step works locally and leaves the change uncommitted:
 
 ```bash
-scripts/core.sh upgrade app/vX.Y.Z     # downloads, verifies against upstream
-                                        # hashes.txt, rewrites core.properties
-git diff core/core.properties           # review the version + hashes
+scripts/repin-core.sh app/vX.Y.Z       # download, verify against upstream
+                                       # hashes.txt, rewrite core.properties,
+                                       # README badge, NOTICE and bug template,
+                                       # then run the guards below
+git diff                               # review the version, hashes and mentions
 ```
+
+`NOTICE`'s Hysteria line is what `scripts/check-native-licences.sh` reads, and
+the README core badge is what `scripts/check-version-consistency.sh` compares
+with `core/core.properties`; `scripts/repin-core.sh` updates both, plus the
+bug-report placeholder, before running those checks.
 
 For a one-off local experiment without touching the pin, `HY2_CORE_TAG` still
 works with a plain `fetch`/`assembleDebug`, but `fetch --pinned` (Gradle's
@@ -488,6 +506,7 @@ binary with `-c <config>`; if a release changes the YAML schema,
 | Script | What it does |
 | --- | --- |
 | `scripts/core.sh` | Fetch / verify / upgrade the bundled Hysteria core (see [Bundled core](#bundled-core)) |
+| `scripts/repin-core.sh [tag\|latest]` | Move the core pin to an upstream release and update every file that repeats the version; `repin-core.yml` runs it and opens a pull request |
 | `scripts/tun2socks.sh` | Rebuild, verify or inspect `libtun2socks.so` (see below) |
 | `scripts/check-style.sh` | Enforce the `.editorconfig` rules; `--fix` rewrites the mechanical ones |
 | `scripts/check-locales.sh` | Fail when the `values-*/strings.xml` key sets differ from `values/strings.xml` (missing, extra, duplicate, or a changed element type) |
@@ -525,6 +544,7 @@ directory.
 | `.github/workflows/connected.yml` | pull request (API 30), push to `main` / manual (API 30 and 36) | instrumentation-test report; gate: `connectedDebugAndroidTest` on an emulator |
 | `.github/workflows/release.yml` | pushing a `v*` tag, or manual with a version | signed release APKs, a signed AAB for Play, `SHA256SUMS.txt`, `BUILD-INFO.txt`, a build attestation, and a GitHub Release |
 | `.github/workflows/native.yml` | manual | rebuilt `libtun2socks.so` for all four ABIs, as an artifact |
+| `.github/workflows/repin-core.yml` | manual with a core tag (or `latest`) | pull request moving `core/core.properties`, `NOTICE`, the README core badge and the bug-report placeholder to that core; dispatches `build.yml` and `connected.yml` on the branch |
 | `.github/workflows/dco.yml` | pull request | `scripts/check-dco.sh` over the pull request's commits; plain git, no GitHub App |
 
 Every `uses:` in these workflows is pinned to a full commit SHA with the original
@@ -579,7 +599,7 @@ can be checked without trusting the release page: see
 Every workflow includes a final cleanup step that runs `scripts/prune-runs.sh 3`.
 It keeps only the newest three runs of *that workflow* and deletes the rest,
 including their logs and artifacts, which keeps the Actions tab and the artifact
-quota small. Deleting a release run does not remove its GitHub Release. All five
+quota small. Deleting a release run does not remove its GitHub Release. All six
 workflows grant `actions: write`; on a run whose token cannot delete (for example
 a pull request from a fork), the script stops after one pass instead of failing
 the job.
