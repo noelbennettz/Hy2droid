@@ -160,10 +160,8 @@ tasks.named('preBuild').configure { dependsOn 'fetchCore' }
 // and use the committed, hash-pinned router binaries. Pass
 // -PupdateSplitLists (or HY2_UPDATE_SPLIT_LISTS=1) to regenerate the domain/IP
 // lists from their upstreams and rebuild libhy2router.so before the app build.
-def updateSplitListsRaw = project.findProperty('updateSplitLists')
-        ?: System.getenv('HY2_UPDATE_SPLIT_LISTS')
-def updateSplitListsRequested = updateSplitListsRaw != null &&
-        !(updateSplitListsRaw.toString().lowercase() in ['0', 'false', 'no', 'off'])
+def updateSplitListsRequested = project.hasProperty('updateSplitLists') ||
+        System.getenv('HY2_UPDATE_SPLIT_LISTS') != null
 if (updateSplitListsRequested) {
     def updateSplitLists = tasks.register('updateSplitLists', Exec) {
         group = 'build setup'
