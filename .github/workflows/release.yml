@@ -84,6 +84,9 @@ jobs:
       - name: Verify bundled core
         run: bash scripts/core.sh verify
 
+      - name: Verify split-routing router binaries
+        run: bash scripts/router.sh verify
+
       - name: Set up JDK 17
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -254,6 +257,8 @@ jobs:
             echo "tun2socks=$(grep -m1 '^HEV_TAG=' scripts/tun2socks.sh | cut -d'"' -f2)"
             echo "tun2socks_sha256:"
             sort native/tun2socks/SHA256SUMS | sed 's/^/  /'
+            echo "router_sha256:"
+            sort native/router/SHA256SUMS | sed 's/^/  /'
             echo "signing_certificate_sha256=${{ steps.checksums.outputs.certificate }}"
           } > BUILD-INFO.txt
           cat BUILD-INFO.txt

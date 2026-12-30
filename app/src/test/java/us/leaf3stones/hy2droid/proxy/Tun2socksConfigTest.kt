@@ -62,6 +62,14 @@ class Tun2socksConfigTest {
     }
 
     @Test
+    fun `a custom socks port routes the engine to another listener`() {
+        val yaml = Tun2socksConfig.build(proxyAuth, emptyList(), socksPort = 41000)
+
+        assertTrue(yaml.contains("socks5:\n  port: 41000\n  address: 127.0.0.1\n"))
+        assertFalse(yaml.contains("  port: 1080\n"))
+    }
+
+    @Test
     fun `the interface MTU defaults to the settings default`() {
         val yaml = Tun2socksConfig.build(proxyAuth, emptyList())
 
@@ -99,51 +107,31 @@ class Tun2socksConfigTest {
     }
 
     @Test
-    fun `answering ping locally is opt-in and uses the engine's reply mode`() {
+    fun `icmp reply mode uses the engine's string value`() {
         val yaml = Tun2socksConfig.build(proxyAuth, emptyList(), fakeIcmp = true)
 
         // hev parses `tunnel.icmp` as a string and only enables the flag for "reply".
-        assertTrue(
-            yaml.contains(
-                "mapdns:\n" +
-                    "  address: ${Tun.MAPPED_DNS}\n" +
-                    "  port: ${Tun.MAPPED_DNS_PORT}\n" +
-                    "  network: ${Tun.MAPPED_DNS_POOL}\n" +
-                    "  netmask: ${Tun.MAPPED_DNS_NETMASK}\n" +
-                    "  cache-size: ${Tun.MAPPED_DNS_CACHE_SIZE}\n",
-            ),
-        )
-    }
-
-    @Test
-    fun `forwarded DNS emits no mapdns block`() {
-        val yaml = Tun2socksConfig.build(proxyAuth, emptyList(), mapDns = false)
-
+        assertTrue(yaml.contains("  icmp: reply\n"))
         assertFalse(yaml.contains("mapdns"))
     }
 
     @Test
-    fun `blocking port 53 does not break in-tunnel DNS`() {
+    fun `port 53 is carved out of block rules on both protocols`() {
         val yaml = Tun2socksConfig.build(
             proxyAuth,
-            listOf(BlockRule(tcp = false, udp = true, portFrom = 1, portTo = 1024)),
+            listOf(
+                BlockRule(tcp = false, udp = true, portFrom = 1, portTo = 1024),
+                BlockRule(tcp = true, udp = false, portFrom = 1, portTo = 1024),
+                BlockRule(tcp = true, udp = true, portFrom = 53),
+            ),
         )
 
-        // 53 is carved out of the range, the rest of the rule still blocks.
+        // 53 is carved out of both ranges; the single-port rule disappears.
         assertTrue(yaml.contains("block-udp: '1-52,54-1024'"))
-    }
+        assertTrue(yaml.contains("block-tcp: '1-52,54-1024'"))
 
-    @Test
-    fun `port 53 is blocked normally when DNS is forwarded`() {
-        val rule = BlockRule(tcp = false, udp = true, portFrom = 53)
-
-        assertTrue(
-            Tun2socksConfig.build(proxyAuth, listOf(rule), mapDns = false)
-                .contains("block-udp: '53'"),
-        )
-        assertFalse(
-            Tun2socksConfig.build(proxyAuth, listOf(rule)).contains("block-udp"),
-        )
+        val only53 = Tun2socksConfig.build(proxyAuth, listOf(BlockRule(tcp = true, udp = true, portFrom = 53)))
+        assertFalse(only53.contains("block-"))
     }
 
     @Test

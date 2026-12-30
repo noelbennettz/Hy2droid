@@ -79,17 +79,14 @@
 
     <!-- Settings -->
     <string name="settings_title">Настройки</string>
-    <string name="settings_dynamic_color">Динамические цвета (Material You)</string>
     <string name="settings_show_address">Показывать адрес сервера</string>
     <string name="settings_show_address_summary">Показывать хост и порт на карточках профилей</string>
     <string name="settings_show_traffic">Трафик в реальном времени</string>
     <string name="settings_show_traffic_summary">Показывать скорость на карточке состояния и в уведомлении</string>
     <string name="settings_fake_icmp">Отвечать на ping локально</string>
     <string name="settings_fake_icmp_summary">Hysteria передаёт только TCP и UDP, поэтому ICMP не проходит. Если включить, туннель отвечает на ping сам: приложения и игры, проверяющие связь, не ругаются, но ping больше ничего не говорит о пути.</string>
-    <string name="settings_private_dns_hint">Системный Private DNS включён: имена разрешаются вне туннеля, поэтому этот переключатель не действует.</string>
-    <string name="settings_dns_in_tunnel">Отвечать на DNS в туннеле</string>
-    <string name="settings_dns_in_tunnel_summary">Туннель сам отвечает на имена и передаёт имя, поэтому разрешает сервер: без DNS-раунда. Нужен рабочий резолвер на сервере. Не действует, если задан свой DNS.</string>
     <string name="settings_custom_dns">Свой DNS-сервер</string>
+    <string name="settings_dynamic_color">Динамические цвета (Material You)</string>
     <string name="settings_section_appearance">Оформление</string>
     <string name="settings_section_network">Сеть</string>
     <string name="split_tunnel_summary">Выберите приложения в обход VPN</string>
@@ -188,4 +185,17 @@
     <string name="licenses_native_note">Те же тексты есть в NOTICE в репозитории исходного кода. Ничего на этом экране не загружается из сети.</string>
     <string name="settings_advanced">Дополнительно</string>
     <string name="settings_advanced_summary">Буферы, MTU пути, DNS и другие настройки, которые меняют редко</string>
+    <string name="error_router_config">Не удалось записать конфигурацию раздельной маршрутизации.</string>
+    <string name="error_router_start">Не удалось запустить модуль раздельной маршрутизации.</string>
+    <string name="error_router_exited">Модуль раздельной маршрутизации неожиданно остановился (код %1$d).</string>
+    <string name="settings_split_routing">Раздельная маршрутизация</string>
+    <string name="settings_split_routing_summary">Указанные домены и диапазоны IP идут напрямую, остальное — через Hysteria</string>
+    <string name="settings_split_list">Прямой список</string>
+    <string name="split_list_none">Нет (всё через прокси)</string>
+    <string name="split_list_china">Материковый Китай</string>
+    <string name="split_list_iran">Иран</string>
+    <string name="split_list_russia">Россия</string>
+    <string name="private_dns_split_title">Частный DNS активен</string>
+    <string name="private_dns_split_message">Системный частный DNS отправляет запросы через DoT, поэтому раздельная маршрутизация не видит имена доменов. Действуют только правила IP и итоговый маршрут; правила доменов не работают. Продолжайте, только если это то, что нужно.</string>
+    <string name="private_dns_split_continue">Продолжить</string>
 </resources>

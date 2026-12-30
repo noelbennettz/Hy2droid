@@ -129,6 +129,11 @@ jobs:
         # fails here.
         run: bash scripts/tun2socks.sh verify
 
+      - name: Verify split-routing router binaries
+        # Checks native/router/SHA256SUMS and 16 KB alignment on the 64-bit
+        # ABIs (the x86_64 build is externally linked for that reason).
+        run: bash scripts/router.sh verify
+
       - name: Set up JDK 17
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:

@@ -6,11 +6,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.outlined.QrCode
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -19,9 +16,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import us.leaf3stones.hy2droid.R
 
 /**
@@ -41,23 +39,26 @@ fun AddProfileDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.add_title)) },
+        title = {
+            Text(
+                text = stringResource(R.string.add_title),
+                fontSize = 22.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        },
         text = {
             Column {
                 Choice(
-                    icon = Icons.Filled.Link,
                     title = stringResource(R.string.add_from_link),
                     subtitle = stringResource(R.string.add_from_link_summary),
                     onClick = onImportLink,
                 )
                 Choice(
-                    icon = Icons.Outlined.QrCode,
                     title = stringResource(R.string.add_scan_qr),
                     subtitle = stringResource(R.string.add_scan_qr_summary),
                     onClick = onScan,
                 )
                 Choice(
-                    icon = Icons.Filled.Edit,
                     title = stringResource(R.string.add_manual),
                     subtitle = stringResource(R.string.add_manual_summary),
                     onClick = onManual,
@@ -73,9 +74,9 @@ fun AddProfileDialog(
     )
 }
 
-/** One row of the menu: icon, name and a line saying where it leads. */
+/** One row of the menu: name, a line saying where it leads, and a chevron. */
 @Composable
-private fun Choice(icon: ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
+private fun Choice(title: String, subtitle: String, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -83,19 +84,21 @@ private fun Choice(icon: ImageVector, title: String, subtitle: String, onClick: 
             .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-        )
-        Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
-            Text(text = title, style = MaterialTheme.typography.bodyLarge)
+            Text(text = title, fontSize = 14.sp, lineHeight = 20.sp)
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
+                fontSize = 11.5.sp,
+                lineHeight = 16.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        Spacer(Modifier.width(8.dp))
+        Icon(
+            imageVector = HyIcons.ChevronRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp),
+        )
     }
 }

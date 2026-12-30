@@ -1,43 +1,40 @@
 package us.leaf3stones.hy2droid.ui
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import us.leaf3stones.hy2droid.R
 import us.leaf3stones.hy2droid.data.Profile
 import java.util.UUID
 
 /** Add/edit form for a single profile. [initial] is null when creating a new one. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditProfileScreen(
     initial: Profile?,
@@ -66,166 +63,202 @@ fun EditProfileScreen(
     // The auth and obfs fields are visible here: keep them out of screenshots.
     SecureWindow()
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(stringResource(if (initial == null) R.string.edit_title_add else R.string.edit_title_edit))
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.action_back),
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
+            HyScreenHeader(
+                title = stringResource(if (initial == null) R.string.edit_title_add else R.string.edit_title_edit),
+                onBack = onBack,
+            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(scroll)
+                    .padding(horizontal = 20.dp),
+            ) {
+                Spacer(Modifier.height(6.dp))
+                ProfileField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = stringResource(R.string.field_name),
+                )
+                ProfileField(
+                    value = server,
+                    onValueChange = { server = it },
+                    label = stringResource(R.string.field_server),
+                )
+                OutlinedTextField(
+                    value = port,
+                    onValueChange = { port = it.filter(Char::isDigit).take(5) },
+                    label = { Text(stringResource(R.string.field_port), fontSize = 13.sp) },
+                    singleLine = true,
+                    isError = port.isNotEmpty() && !portValid,
+                    supportingText = {
+                        if (port.isNotEmpty() && !portValid) {
+                            Text(stringResource(R.string.field_port_invalid), fontSize = 11.5.sp)
+                        }
+                    },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                    textStyle = MaterialTheme.typography.bodyMedium,
+                )
+                OutlinedTextField(
+                    value = auth,
+                    onValueChange = { auth = it },
+                    label = { Text(stringResource(R.string.field_auth), fontSize = 13.sp) },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                    textStyle = MaterialTheme.typography.bodyMedium,
+                )
+                ProfileField(
+                    value = sni,
+                    onValueChange = { sni = it },
+                    label = stringResource(R.string.field_sni),
+                )
+                OutlinedTextField(
+                    value = obfs,
+                    onValueChange = { obfs = it },
+                    label = { Text(stringResource(R.string.field_obfs), fontSize = 13.sp) },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                    textStyle = MaterialTheme.typography.bodyMedium,
+                )
+
+                Spacer(Modifier.height(4.dp))
+                HyGroup {
+                    HySwitchRow(
+                        title = stringResource(R.string.field_brutal),
+                        subtitle = null,
+                        checked = brutal,
+                        onChange = { brutal = it },
+                    )
+                }
+                if (brutal) {
+                    Spacer(Modifier.height(10.dp))
+                    Row(Modifier.fillMaxWidth()) {
+                        ProfileField(
+                            value = tx,
+                            onValueChange = { tx = it.filter(Char::isDigit) },
+                            label = stringResource(R.string.field_tx),
+                            modifier = Modifier.weight(1f),
+                            numeric = true,
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        ProfileField(
+                            value = rx,
+                            onValueChange = { rx = it.filter(Char::isDigit) },
+                            label = stringResource(R.string.field_rx),
+                            modifier = Modifier.weight(1f),
+                            numeric = true,
                         )
                     }
-                },
-            )
-        },
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .padding(padding)
-                .fillMaxSize()
-                .verticalScroll(scroll)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                label = { Text(stringResource(R.string.field_name)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                value = server,
-                onValueChange = { server = it },
-                label = { Text(stringResource(R.string.field_server)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                value = port,
-                onValueChange = { port = it.filter(Char::isDigit).take(5) },
-                label = { Text(stringResource(R.string.field_port)) },
-                singleLine = true,
-                isError = port.isNotEmpty() && !portValid,
-                supportingText = {
-                    if (port.isNotEmpty() && !portValid) {
-                        Text(stringResource(R.string.field_port_invalid))
-                    }
-                },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                value = auth,
-                onValueChange = { auth = it },
-                label = { Text(stringResource(R.string.field_auth)) },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                value = sni,
-                onValueChange = { sni = it },
-                label = { Text(stringResource(R.string.field_sni)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                value = obfs,
-                onValueChange = { obfs = it },
-                label = { Text(stringResource(R.string.field_obfs)) },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            SwitchRow(
-                label = stringResource(R.string.field_brutal),
-                checked = brutal,
-                onCheckedChange = { brutal = it },
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
-                    value = tx,
-                    onValueChange = { tx = it.filter(Char::isDigit) },
-                    label = { Text(stringResource(R.string.field_tx)) },
-                    singleLine = true,
-                    enabled = brutal,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.weight(1f),
-                )
-                OutlinedTextField(
-                    value = rx,
-                    onValueChange = { rx = it.filter(Char::isDigit) },
-                    label = { Text(stringResource(R.string.field_rx)) },
-                    singleLine = true,
-                    enabled = brutal,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            Text(
-                text = stringResource(R.string.bandwidth_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            SwitchRow(
-                label = stringResource(R.string.field_insecure),
-                checked = insecure,
-                onCheckedChange = { insecure = it },
-            )
-            SwitchRow(
-                label = stringResource(R.string.field_fast_open),
-                checked = fastOpen,
-                onCheckedChange = { fastOpen = it },
-            )
-            Text(
-                text = stringResource(R.string.field_fast_open_summary),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Button(
-                onClick = {
-                    onSave(
-                        Profile(
-                            id = profileId,
-                            name = name.ifBlank { Profile.normalizeServer(server) },
-                            server = Profile.normalizeServer(server),
-                            port = portValue ?: 443,
-                            auth = auth,
-                            sni = sni.trim(),
-                            obfsPassword = obfs.trim(),
-                            insecure = insecure,
-                            brutal = brutal,
-                            txMbps = tx.toIntOrNull() ?: 0,
-                            rxMbps = rx.toIntOrNull() ?: 0,
-                            fastOpen = fastOpen,
-                        ),
+                    Text(
+                        text = stringResource(R.string.bandwidth_hint),
+                        fontSize = 11.5.sp,
+                        lineHeight = 16.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
                     )
-                },
-                enabled = valid,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(stringResource(R.string.action_save))
+                } else {
+                    // Keep the disabled rate fields visible, as before.
+                    Spacer(Modifier.height(10.dp))
+                    Row(Modifier.fillMaxWidth()) {
+                        ProfileField(
+                            value = tx,
+                            onValueChange = {},
+                            label = stringResource(R.string.field_tx),
+                            modifier = Modifier.weight(1f),
+                            numeric = true,
+                            enabled = false,
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        ProfileField(
+                            value = rx,
+                            onValueChange = {},
+                            label = stringResource(R.string.field_rx),
+                            modifier = Modifier.weight(1f),
+                            numeric = true,
+                            enabled = false,
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.bandwidth_hint),
+                        fontSize = 11.5.sp,
+                        lineHeight = 16.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                    )
+                }
+
+                Spacer(Modifier.height(10.dp))
+                HyGroup {
+                    HySwitchRow(
+                        title = stringResource(R.string.field_insecure),
+                        subtitle = null,
+                        checked = insecure,
+                        onChange = { insecure = it },
+                    )
+                    HyRowDivider()
+                    HySwitchRow(
+                        title = stringResource(R.string.field_fast_open),
+                        subtitle = stringResource(R.string.field_fast_open_summary),
+                        checked = fastOpen,
+                        onChange = { fastOpen = it },
+                    )
+                }
+                Spacer(Modifier.height(18.dp))
+                Button(
+                    onClick = {
+                        onSave(
+                            Profile(
+                                id = profileId,
+                                name = name.ifBlank { Profile.normalizeServer(server) },
+                                server = Profile.normalizeServer(server),
+                                port = portValue ?: 443,
+                                auth = auth,
+                                sni = sni.trim(),
+                                obfsPassword = obfs.trim(),
+                                insecure = insecure,
+                                brutal = brutal,
+                                txMbps = tx.toIntOrNull() ?: 0,
+                                rxMbps = rx.toIntOrNull() ?: 0,
+                                fastOpen = fastOpen,
+                            ),
+                        )
+                    },
+                    enabled = valid,
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                ) {
+                    Text(stringResource(R.string.action_save))
+                }
+                Spacer(Modifier.height(24.dp))
             }
         }
     }
 }
 
-/** A label + switch row used for boolean options. */
 @Composable
-private fun SwitchRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(text = label, style = MaterialTheme.typography.bodyLarge)
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
-    }
+private fun ProfileField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    numeric: Boolean = false,
+    enabled: Boolean = true,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label, fontSize = 13.sp, lineHeight = 18.sp) },
+        singleLine = true,
+        enabled = enabled,
+        keyboardOptions = KeyboardOptions(
+            keyboardType = if (numeric) KeyboardType.Number else KeyboardType.Text,
+        ),
+        modifier = modifier.fillMaxWidth().padding(bottom = 10.dp),
+        textStyle = MaterialTheme.typography.bodyMedium,
+    )
 }

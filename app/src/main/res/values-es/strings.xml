@@ -79,17 +79,14 @@
 
     <!-- Settings -->
     <string name="settings_title">Ajustes</string>
-    <string name="settings_dynamic_color">Color dinámico (Material You)</string>
     <string name="settings_show_address">Mostrar la dirección del servidor</string>
     <string name="settings_show_address_summary">Mostrar host y puerto en las tarjetas de perfil</string>
     <string name="settings_show_traffic">Tráfico en vivo</string>
     <string name="settings_show_traffic_summary">Muestra el caudal en la tarjeta de estado y en la notificación</string>
     <string name="settings_fake_icmp">Responder al ping localmente</string>
     <string name="settings_fake_icmp_summary">Hysteria solo transporta TCP y UDP, así que ICMP no pasa. Al activarlo, el túnel responde al ping: las apps y juegos que comprueban la conexión dejan de fallar, pero el ping ya no dice nada del camino.</string>
-    <string name="settings_private_dns_hint">El DNS privado del sistema está activo: los nombres se resuelven fuera del túnel, así que este interruptor no tiene efecto.</string>
-    <string name="settings_dns_in_tunnel">Responder DNS en el túnel</string>
-    <string name="settings_dns_in_tunnel_summary">El túnel responde a los nombres y reenvía el nombre, así que lo resuelve el servidor: sin ida y vuelta de DNS. Necesita un resolutor que funcione en el servidor. Se ignora si hay un DNS personalizado.</string>
     <string name="settings_custom_dns">Servidor DNS personalizado</string>
+    <string name="settings_dynamic_color">Color dinámico (Material You)</string>
     <string name="settings_section_appearance">Apariencia</string>
     <string name="settings_section_network">Red</string>
     <string name="split_tunnel_summary">Elige apps que se saltan la VPN</string>
@@ -188,4 +185,17 @@
     <string name="licenses_native_note">Los mismos textos están en NOTICE en el repositorio del código. Nada de esta pantalla se carga desde la red.</string>
     <string name="settings_advanced">Avanzado</string>
     <string name="settings_advanced_summary">Búferes, MTU de ruta, DNS y otros ajustes que rara vez hay que tocar</string>
+    <string name="error_router_config">No se pudo escribir la configuración del enrutamiento selectivo.</string>
+    <string name="error_router_start">No se pudo iniciar el módulo de enrutamiento selectivo.</string>
+    <string name="error_router_exited">El módulo de enrutamiento selectivo se detuvo inesperadamente (código %1$d).</string>
+    <string name="settings_split_routing">Enrutamiento selectivo</string>
+    <string name="settings_split_routing_summary">Dominios y rangos IP de la lista van directo; el resto pasa por Hysteria</string>
+    <string name="settings_split_list">Lista directa</string>
+    <string name="split_list_none">Ninguna (todo por proxy)</string>
+    <string name="split_list_china">China continental</string>
+    <string name="split_list_iran">Irán</string>
+    <string name="split_list_russia">Rusia</string>
+    <string name="private_dns_split_title">DNS privado activo</string>
+    <string name="private_dns_split_message">El DNS privado del sistema envía las consultas por DoT, así que el enrutamiento selectivo no ve los nombres de dominio. Solo se aplican las reglas de IP y la ruta final; las reglas de dominio quedan inactivas. Continúe solo si es lo que desea.</string>
+    <string name="private_dns_split_continue">Continuar</string>
 </resources>

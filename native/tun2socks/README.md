@@ -40,30 +40,18 @@ The app exposes this in Settings → Blocked traffic.
 `Hysteria2VpnService` declares (`startTun2socks`, `stopTun2socks`,
 `getTun2socksStats`) and drops the unused `isRunning` binding.
 
-## Mapped DNS (`mapdns`): what the app uses for DNS
+## Mapped DNS (`mapdns`) is no longer used
 
-> A resolver bound to port 53 inside the app is impossible on Android
-> (`ip_unprivileged_port_start` is 1024, so `bind()` fails with EACCES), which is
-> why DNS is answered here instead of in Kotlin.
+The pinned upstream still supports answering DNS locally when the YAML has a
+top-level `mapdns` block, converting a mapped address back to a **name** before
+dialling (`ATYP_DOMAIN` on both the TCP and UDP session path). The app no longer
+enables it: `Tun2socksConfig` emits no `mapdns` block, and names are forwarded
+to the real resolvers pushed into the TUN. Domain-aware split routing is handled
+by the router module in [`native/router/`](../router/README.md), not here.
 
-The pinned upstream answers DNS locally when the YAML has a top-level `mapdns`
-block, and converts a mapped address back to a **name** before dialling
-(`src/misc/hev-utils.c:hev_socks5_addr_from_lwip()` →
-`hev_mapped_dns_lookup()` → `ATYP_DOMAIN`, on both the TCP and the UDP session
-path). The app relies on this: a bump that drops it breaks DNS in the tunnel, and
-nothing in CI would notice, because the two patches still apply.
-
-The answers are *fake* addresses out of a reserved pool (`network | index`, TTL
-1 second). Two things follow: an app that resolves a name and connects much later
-can reach a pool address that no longer maps to anything, and AAAA is answered with
-"no records", so IPv6-only destinations do not resolve in this mode. The switch
-(Settings → Network → "Answer DNS in the tunnel") turns the block off and falls
-back to forwarded resolvers.
-
-The app renders the block from `proxy/Tun2socksConfig.kt` (`mapDns = true`) and
-pushes `Tun.MAPPED_DNS` as the only resolver; port 53 is carved out of
-`misc.block-udp` so a user rule cannot shadow it. All of that is configuration,
-so `scripts/tun2socks.sh` still applies exactly the two patches above.
+Port 53 is still carved out of `misc.block-tcp` / `misc.block-udp` by
+`BlockRule.kt`: forwarding DNS through the tunnel needs the resolver port open
+on both protocols, and a rule like `1-1024` must not silently kill DNS.
 
 ## 16 KB page size
 

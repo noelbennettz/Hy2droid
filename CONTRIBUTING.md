@@ -11,8 +11,8 @@ ads.
 - JDK 17 — Gradle refuses to start without it.
 - Android SDK platform 37 (`compileSdk 37`, `targetSdk 37`); `apksigner` from
   build-tools is needed only if you touch the release scripts.
-- No NDK: `libtun2socks.so` is committed and the Hysteria core is downloaded
-  during the build.
+- No NDK: `libtun2socks.so` and `libhy2router.so` are committed and the Hysteria
+  core is downloaded during the build.
 
 ```bash
 export JAVA_HOME=/path/to/jdk17

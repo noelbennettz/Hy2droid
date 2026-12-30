@@ -21,8 +21,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -103,7 +101,7 @@ fun QrScannerScreen(onResult: (String) -> Unit, onCancel: () -> Unit) {
             )
             IconButton(onClick = onCancel) {
                 Icon(
-                    imageVector = Icons.Filled.Close,
+                    imageVector = HyIcons.Close,
                     contentDescription = stringResource(R.string.action_close),
                     tint = Color.White,
                 )

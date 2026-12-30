@@ -5,7 +5,7 @@ data class LicenseEntry(
     val name: String,
     val version: String,
     val license: String,
-    /** Asset holding the full licence text, for the two native components. */
+    /** Asset holding the full licence text, for the bundled components. */
     val licenseTextAsset: String? = null,
 )
 
@@ -14,7 +14,7 @@ data class LicenseEntry(
  *
  * Nothing here touches the network: the dependency list is generated at build
  * time from Licensee's report (`licenseeAssets` in `app/build.gradle`) and
- * shipped as an asset, and the two native components are described in code with
+ * shipped as an asset, and the bundled components are described in code with
  * their licence texts in `assets/licenses/`.
  */
 object ThirdPartyLicenses {
@@ -28,11 +28,17 @@ object ThirdPartyLicenses {
     /** MIT text of hev-socks5-tunnel, the upstream of `libtun2socks.so`. */
     const val TUN2SOCKS_LICENSE_ASSET = "licenses/hev-socks5-tunnel-LICENSE.txt"
 
+    /** MIT text of the domain lists embedded in the split-routing router. */
+    const val DOMAIN_LIST_LICENSE_ASSET = "licenses/domain-list-community-LICENSE.txt"
+
     /** Name shown for the Go core; its version comes from the binary itself. */
     const val HYSTERIA_NAME = "Hysteria 2 core"
 
     /** Name shown for the tunnel engine; the pin lives in scripts/tun2socks.sh. */
     const val TUN2SOCKS_NAME = "hev-socks5-tunnel"
+
+    /** Name shown for the embedded direct domain lists. */
+    const val DOMAIN_LIST_NAME = "domain-list-community (router direct lists)"
 
     /**
      * Parses the generated report. A malformed line is dropped rather than
@@ -73,6 +79,12 @@ object ThirdPartyLicenses {
             version = tun2socksVersion,
             license = "MIT",
             licenseTextAsset = TUN2SOCKS_LICENSE_ASSET,
+        ),
+        LicenseEntry(
+            name = DOMAIN_LIST_NAME,
+            version = "bundled",
+            license = "MIT",
+            licenseTextAsset = DOMAIN_LIST_LICENSE_ASSET,
         ),
     )
 }

@@ -46,7 +46,7 @@ class ThirdPartyLicensesTest {
             tun2socksVersion = "2.19.3",
         )
 
-        assertEquals(2, native.size)
+        assertEquals(3, native.size)
         assertEquals(ThirdPartyLicenses.HYSTERIA_NAME, native[0].name)
         assertEquals("v2.14.0", native[0].version)
         assertEquals("MIT", native[0].license)
@@ -55,6 +55,9 @@ class ThirdPartyLicensesTest {
         assertEquals("2.19.3", native[1].version)
         assertEquals("MIT", native[1].license)
         assertEquals(ThirdPartyLicenses.TUN2SOCKS_LICENSE_ASSET, native[1].licenseTextAsset)
+        assertEquals(ThirdPartyLicenses.DOMAIN_LIST_NAME, native[2].name)
+        assertEquals("bundled", native[2].version)
+        assertEquals(ThirdPartyLicenses.DOMAIN_LIST_LICENSE_ASSET, native[2].licenseTextAsset)
     }
 
     @Test

@@ -1,0 +1,4 @@
+8e574885902c425ff00ab151f57702f952b2ee129ae80f7de4d97d672723cdca  app/src/main/jniLibs/arm64-v8a/libhy2router.so
+4485d5bb5a05bde4436198101305d5f983f7397f076b12cdbfcb368de4a5f00d  app/src/main/jniLibs/armeabi-v7a/libhy2router.so
+509f0a61e3bfb10a4cd8580277d261bbd05c4d525cef9dafbcc2416b33734dd4  app/src/main/jniLibs/x86_64/libhy2router.so
+1e031ec64343fa76b5a9d74b94aac5154917aead7e525c26098864be9c948afd  app/src/main/jniLibs/x86/libhy2router.so

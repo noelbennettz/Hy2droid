@@ -12,7 +12,9 @@
 Hy2droid is a native Android client for the [Hysteria 2](https://v2.hysteria.network/)
 proxy protocol. The interface is built with Kotlin and Jetpack Compose (Material 3)
 on top of Android's `VpnService`. The official Go core runs as a child process, and
-`libtun2socks.so` moves traffic between the TUN device and that process.
+`libtun2socks.so` moves traffic between the TUN device and that process. Optional
+split routing adds one router module (`libhy2router.so`) between the two: listed
+domains and IP ranges go direct, everything else goes through Hysteria.
 
 A profile needs only the six values already carried by a `hysteria2://` share
 link: server, port, password, SNI, obfuscation password and certificate policy.
@@ -23,8 +25,8 @@ under AGPL-3.0. You need an Android 11+ device and a Hysteria 2 server that you
 supply yourself.
 
 <p>
-  <img src="screenshots/s1.png" width="32%" alt="Hy2droid home screen: a Connected status card naming the profile Home, above a Profiles list where Home is marked In use with a 1100 ms latency reading, and the power and add-profile buttons at the bottom right.">
-  <img src="screenshots/s2.png" width="32%" alt="Hy2droid settings screen: an Appearance section with Dynamic color, Show server address and Live traffic, then a Network section with Split tunneling, Blocked traffic, Bypass local network and Tunnel MTU, under the note that changes apply the next time you connect.">
+  <img src="screenshots/s1.png" width="32%" alt="Hy2droid home screen: a Connected status card naming the profile Home, above a Profiles list where Home is marked In use with a 973 ms latency reading, and the power and add-profile buttons at the bottom right.">
+  <img src="screenshots/s2.png" width="32%" alt="Hy2droid settings screen in grouped rounded cards: an Appearance card with Dynamic color, Show server address and Live traffic, then a Network card with Split tunneling, Blocked traffic, Bypass local network, Split routing and Tunnel MTU, with Advanced collapsed.">
 </p>
 
 ## Requirements
@@ -32,8 +34,9 @@ supply yourself.
 - Android 11 (API 30) or newer, on `arm64-v8a`, `armeabi-v7a`, `x86` or `x86_64`.
 - JDK 17 to build the app.
 - Android SDK platform 37 — `compileSdk 37`, `targetSdk 37` in `app/build.gradle`.
-- No NDK: `libtun2socks.so` is a committed prebuilt pinned by
-  `native/tun2socks/SHA256SUMS`, and the Hysteria core is a downloaded binary.
+- No NDK: `libtun2socks.so` and the split-routing `libhy2router.so` are committed
+  prebuilts pinned by `native/tun2socks/SHA256SUMS` and
+  `native/router/SHA256SUMS`; the Hysteria core is a downloaded binary.
 - Internet access on the build machine: the core is fetched from the upstream
   release and checksum-verified during the build. It is pinned to
   `core/core.properties`; an offline build reuses `libhysteria.so` files that match
@@ -105,8 +108,8 @@ gh attestation verify app-arm64-v8a-release.apk --repo noelbennettz/Hy2droid
 ```
 
 `BUILD-INFO.txt` in the same release records the commit, the version and
-versionCode, the bundled core version, the SHA-256 of each `libtun2socks.so`, and
-the signing certificate. See
+versionCode, the bundled core version, the SHA-256 of each `libtun2socks.so` and
+`libhy2router.so`, and the signing certificate. See
 [DOCS > Reproducibility and provenance](DOCS.md#reproducibility-and-provenance)
 for what is deterministic and what cannot be.
 
@@ -137,10 +140,11 @@ what a release from that commit would use.
 
 | Document | Covers |
 | --- | --- |
-| [DOCS.md](DOCS.md) | Features in detail, every setting and profile field, blocked-port rules, split tunnelling, internals, repository layout, build and core scripts, CI and signing, security notes, troubleshooting, FAQ |
+| [DOCS.md](DOCS.md) | Features in detail, every setting and profile field, blocked-port rules, split tunnelling and split routing, internals, repository layout, build and core scripts, CI and signing, security notes, troubleshooting, FAQ |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Development setup, the checks to run before opening a pull request, the DCO sign-off every commit needs, and what the project will not accept |
 | [PLAY_RELEASE.md](PLAY_RELEASE.md) | The Google Play checklist: artefacts, data safety, privacy policy, `specialUse` foreground service, internal track — all manual, no Play API |
 | [native/tun2socks/README.md](native/tun2socks/README.md) | The patches applied to hev-socks5-tunnel, the SHA-256 manifest, and how to rebuild `libtun2socks.so` reproducibly |
+| [native/router/README.md](native/router/README.md) | The split-routing router: path, DNS interception, direct lists, build and manifest |
 | [Project site](https://noelbennettz.github.io/Hy2droid/) | Download, screenshots, requirements and known limits for readers who will not open the repository; hosted in the [`noelbennettz.github.io`](https://github.com/noelbennettz/noelbennettz.github.io) repository under `docs/Hy2droid/` |
 
 ## Security

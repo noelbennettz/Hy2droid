@@ -14,3 +14,4 @@
 # `binary` when the version comes from the shipped library itself.
 hysteria2-core	core/core.properties:HYSTERIA_VERSION	licenses/hysteria-LICENSE.txt	https://github.com/apernet/hysteria	MIT
 hev-socks5-tunnel	scripts/tun2socks.sh:HEV_TAG	licenses/hev-socks5-tunnel-LICENSE.txt	https://github.com/heiher/hev-socks5-tunnel	MIT
+domain-list-community	binary	licenses/domain-list-community-LICENSE.txt	https://github.com/v2fly/domain-list-community	MIT

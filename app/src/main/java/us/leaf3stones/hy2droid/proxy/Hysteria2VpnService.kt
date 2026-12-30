@@ -53,9 +53,12 @@ import us.leaf3stones.hy2droid.data.ProfileStore
 import us.leaf3stones.hy2droid.data.ProxyCredentials
 import us.leaf3stones.hy2droid.data.Redact
 import us.leaf3stones.hy2droid.data.SettingsStore
+import us.leaf3stones.hy2droid.data.SplitRouting
 import us.leaf3stones.hy2droid.ui.MainActivity
 import java.io.File
 import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.Socket
 import java.util.Scanner
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
@@ -86,6 +89,21 @@ class Hysteria2VpnService : VpnService() {
     private var tunInterface: ParcelFileDescriptor? = null
     private var coreProcess: Process? = null
     private var logDrainThread: Thread? = null
+    private var routerProcess: Process? = null
+    private var routerMonitorJob: Job? = null
+    private var routerLogDrainThread: Thread? = null
+    private var routerConfigFile: File? = null
+
+    /** Router session parameters kept so a network handover can rewrite the config. */
+    private var activeRouterPort = 0
+    private var activeRouterAuth: ProxyCredentials? = null
+    private var activeCoreAuth: ProxyCredentials? = null
+    private var activeRouterList: String = SplitRouting.NONE
+    private var activeRouterFallbackDns: List<String> = emptyList()
+
+    /** True while *we* are tearing the router down, so its exit is not an error. */
+    @Volatile
+    private var routerStoppedByUs = false
     private var statsJob: Job? = null
     private var monitorJob: Job? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
@@ -334,6 +352,7 @@ class Hysteria2VpnService : VpnService() {
         }
         shuttingDown = false
         coreStoppedByUs = false
+        routerStoppedByUs = false
         notificationDismissed = false
         val coreVersion = CoreVersion.probe(applicationContext) ?: "unknown"
         Log.i(TAG, "Starting tunnel · Hysteria core $coreVersion")
@@ -350,10 +369,7 @@ class Hysteria2VpnService : VpnService() {
             emptySet()
         }
         val mode = try {
-            dnsMode(
-                customEnabled = settings.customDnsEnabled.first(),
-                localAnswers = settings.localDnsEnabled.first(),
-            )
+            dnsMode(customEnabled = settings.customDnsEnabled.first())
         } catch (_: Exception) {
             DnsMode.Forwarded
         }
@@ -407,6 +423,17 @@ class Hysteria2VpnService : VpnService() {
             false
         }
 
+        val splitEnabled = try {
+            settings.splitRoutingEnabled.first()
+        } catch (_: Exception) {
+            false
+        }
+        val splitList = try {
+            settings.splitList.first()
+        } catch (_: Exception) {
+            SplitRouting.NONE
+        }
+
         // Android's loopback is shared with every app on the device, so the
         // core's local listeners get fresh credentials for this tunnel run.
         val proxyAuth = ProxyCredentials.random()
@@ -429,15 +456,43 @@ class Hysteria2VpnService : VpnService() {
             return
         }
 
+        // Split routing inserts the single router module between tun2socks and
+        // the core: hev authenticates to the router, the router to the core.
+        var hevAuth = proxyAuth
+        var hevPort = Tun.SOCKS_PORT
+        if (splitEnabled) {
+            val port = freeLoopbackPort()
+            if (port == null) {
+                fail(getString(R.string.error_router_config))
+                return
+            }
+            val routerAuth = ProxyCredentials.random()
+            activeRouterPort = port
+            activeRouterAuth = routerAuth
+            activeCoreAuth = proxyAuth
+            activeRouterList = splitList
+            activeRouterFallbackDns = dnsServers
+            hevAuth = routerAuth
+            hevPort = port
+            val routerConfig = File(filesDir, ROUTER_CONFIG_FILE)
+            routerConfigFile = routerConfig
+            if (!writeRouterConfig(routerConfig)) {
+                fail(getString(R.string.error_router_config))
+                return
+            }
+        } else {
+            clearRouterSession()
+        }
+
         val tun2socksFile = File(filesDir, Tun2socksConfig.FILE_NAME)
         try {
             val tun2socksYaml = Tun2socksConfig.build(
-                proxyAuth,
+                hevAuth,
+                socksPort = hevPort,
                 blockRules = blockRules,
                 mtu = mtu,
                 tcpBufferKb = tcpBufferKb,
                 fakeIcmp = fakeIcmp,
-                mapDns = mode == DnsMode.Local,
             )
             if (!ConfigFile.write(tun2socksFile, tun2socksYaml)) {
                 fail(getString(R.string.error_tun2socks_config, ""))
@@ -475,6 +530,23 @@ class Hysteria2VpnService : VpnService() {
         }
         coreProcess = process
         monitorJob = serviceScope.launch { monitorCore(process) }
+
+        if (splitEnabled) {
+            routerStoppedByUs = false
+            val router = launchRouter()
+            if (router == null) {
+                teardown()
+                fail(getString(R.string.error_router_start))
+                return
+            }
+            routerProcess = router
+            routerMonitorJob = serviceScope.launch { monitorRouter(router) }
+            if (!waitForRouter(router, activeRouterPort)) {
+                teardown(waitForCore = true)
+                fail(getString(R.string.error_router_start))
+                return
+            }
+        }
 
         val started = try {
             startTun2socks(tun2socksFile.absolutePath, pfd.fd)
@@ -911,7 +983,50 @@ class Hysteria2VpnService : VpnService() {
         // failure and must not be swallowed by the flag that hid the old exit.
         coreStoppedByUs = false
         monitorJob = serviceScope.launch { monitorCore(fresh) }
+        restartRouterIfActive()
         Log.i(TAG, "Core restarted after network switch")
+    }
+
+    /**
+     * Rebuild the router after a transport handover so its direct DNS servers
+     * follow the new underlying network. The listen port and credentials stay
+     * the same, so hev does not need to restart.
+     */
+    private suspend fun restartRouterIfActive() {
+        val old = routerProcess ?: return
+        val cfg = routerConfigFile ?: return
+        if (!writeRouterConfig(cfg)) {
+            Log.w(TAG, "Could not rewrite the router config; keeping the old router")
+            return
+        }
+        routerStoppedByUs = true
+        try {
+            old.destroy()
+        } catch (_: Throwable) {
+            // Already dead.
+        }
+        if (!old.waitFor(CORE_STOP_TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
+            try {
+                old.destroyForcibly()
+            } catch (_: Throwable) {
+                // Already dead.
+            }
+            old.waitFor(CORE_STOP_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        }
+        routerMonitorJob?.cancelAndJoin()
+        routerMonitorJob = null
+        val fresh = launchRouter()
+        if (fresh == null) {
+            routerProcess = null
+            fail(getString(R.string.error_router_start))
+            return
+        }
+        routerProcess = fresh
+        routerStoppedByUs = false
+        routerMonitorJob = serviceScope.launch { monitorRouter(fresh) }
+        if (!waitForRouter(fresh, activeRouterPort)) {
+            fail(getString(R.string.error_router_start))
+        }
     }
 
     private suspend fun monitorCore(process: Process) {
@@ -934,6 +1049,145 @@ class Hysteria2VpnService : VpnService() {
             stopForegroundSafely()
             stopSelf()
         }
+    }
+
+    private fun freeLoopbackPort(): Int? = try {
+        java.net.ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { it.localPort }
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun clearRouterSession() {
+        activeRouterPort = 0
+        activeRouterAuth = null
+        activeCoreAuth = null
+        activeRouterList = SplitRouting.NONE
+        activeRouterFallbackDns = emptyList()
+        val cfg = routerConfigFile
+        routerConfigFile = null
+        if (cfg != null) ConfigFile.delete(cfg)
+    }
+
+    /** Write the router JSON with fresh direct DNS servers from the active network. */
+    private fun writeRouterConfig(file: File): Boolean {
+        val auth = activeRouterAuth ?: return false
+        val coreAuth = activeCoreAuth ?: return false
+        val direct = (underlyingDnsServers(applicationContext) + activeRouterFallbackDns).distinct()
+        val json = RouterConfig.build(
+            listenAuth = auth,
+            routerPort = activeRouterPort,
+            coreAuth = coreAuth,
+            splitList = activeRouterList,
+            directDns = direct,
+        )
+        return ConfigFile.write(file, json)
+    }
+
+    private fun launchRouter(): Process? = try {
+        val binary = File(applicationInfo.nativeLibraryDir, ROUTER_BINARY)
+        val cfg = routerConfigFile ?: return null
+        val process = ProcessBuilder(binary.absolutePath, "-config", cfg.absolutePath)
+            .redirectErrorStream(true)
+            .start()
+        routerLogDrainThread = Thread {
+            val coreLog = try {
+                CoreLog.open(applicationContext)
+            } catch (e: Exception) {
+                Log.w(TAG, "Could not open the core log file", e)
+                null
+            }
+            try {
+                process.inputStream.use { input ->
+                    val scanner = Scanner(input)
+                    while (!shuttingDown && scanner.hasNextLine()) {
+                        val line = scanner.nextLine()
+                        val safe = Redact.logLine(line)
+                        Log.v(ROUTER_TAG, safe)
+                        coreLog?.write("[router] $safe")
+                    }
+                }
+            } catch (_: Exception) {
+                // Closed pipe during shutdown.
+            } finally {
+                coreLog?.close()
+            }
+        }.apply {
+            isDaemon = true
+            start()
+        }
+        process
+    } catch (e: Exception) {
+        Log.e(TAG, "Failed to exec the split router", e)
+        null
+    }
+
+    /** The router logs in but never reports readiness; a loopback probe stands in. */
+    private fun waitForRouter(process: Process, port: Int): Boolean {
+        if (port <= 0) return false
+        val deadline = SystemClock.elapsedRealtime() + ROUTER_READY_TIMEOUT_MS
+        while (SystemClock.elapsedRealtime() < deadline) {
+            if (!process.isAlive) return false
+            try {
+                Socket().use { socket ->
+                    socket.connect(InetSocketAddress(InetAddress.getByName("127.0.0.1"), port), 100)
+                }
+                return true
+            } catch (_: Exception) {
+                // Not listening yet.
+            }
+            try {
+                Thread.sleep(50)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                return false
+            }
+        }
+        return false
+    }
+
+    private suspend fun monitorRouter(process: Process) {
+        val exit = try {
+            process.waitFor()
+        } catch (_: InterruptedException) {
+            return
+        }
+        if (shuttingDown || routerStoppedByUs) return
+        if (routerProcess !== process) {
+            Log.i(TAG, "A superseded router exited with code $exit; ignoring")
+            return
+        }
+        Log.w(TAG, "Router exited unexpectedly with code $exit")
+        serviceScope.launch {
+            teardown()
+            updateState(TunnelState.Error(getString(R.string.error_router_exited, exit)))
+            stopForegroundSafely()
+            stopSelf()
+        }
+    }
+
+    /** Stop the router process and wake any monitor waiting on it. */
+    private fun stopRouter(wait: Boolean) {
+        routerStoppedByUs = true
+        val process = routerProcess
+        routerProcess = null
+        try {
+            process?.destroy()
+        } catch (_: Throwable) {
+            // Already dead.
+        }
+        if (wait && process != null) {
+            try {
+                if (!process.waitFor(CORE_STOP_TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
+                    process.destroyForcibly()
+                    process.waitFor(CORE_STOP_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                }
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+            }
+        }
+        routerLogDrainThread?.interrupt()
+        routerLogDrainThread = null
+        clearRouterSession()
     }
 
     private fun startStatsPolling() {
@@ -1014,10 +1268,13 @@ class Hysteria2VpnService : VpnService() {
         statsJob = null
         monitorJob?.cancel()
         monitorJob = null
+        routerMonitorJob?.cancel()
+        routerMonitorJob = null
 
         // Mark the core exit as expected *before* killing it, so monitorCore does
         // not overwrite the real error message (or the Idle state) afterwards.
         coreStoppedByUs = true
+        stopRouter(waitForCore)
         unregisterNetworkTracking()
         try {
             stopTun2socks()
@@ -1066,6 +1323,7 @@ class Hysteria2VpnService : VpnService() {
         // files from interrupted atomic writes hold the same secrets and go too.
         ConfigFile.delete(File(filesDir, HYSTERIA_CONFIG_FILE))
         ConfigFile.delete(File(filesDir, Tun2socksConfig.FILE_NAME))
+        ConfigFile.delete(File(filesDir, ROUTER_CONFIG_FILE))
     }
 
     override fun onRevoke() {
@@ -1254,6 +1512,9 @@ class Hysteria2VpnService : VpnService() {
 
 
         private const val CORE_BINARY = "libhysteria.so"
+        private const val ROUTER_BINARY = "libhy2router.so"
+        private const val ROUTER_CONFIG_FILE = "router-config.json"
+        private const val ROUTER_READY_TIMEOUT_MS = 3000L
         private const val STATS_INTERVAL_MS = 1000L
 
         /** Stats ticks between two notification refreshes (5 s at 1 s cadence). */
@@ -1268,5 +1529,6 @@ class Hysteria2VpnService : VpnService() {
         private const val NOTIFICATION_ID = 100
         private const val TAG = "Hysteria2VpnService"
         private const val CORE_TAG = "hysteria"
+        private const val ROUTER_TAG = "hy2router"
     }
 }

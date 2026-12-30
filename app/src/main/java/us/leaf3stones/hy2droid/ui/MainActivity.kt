@@ -36,6 +36,7 @@ import us.leaf3stones.hy2droid.R
 import us.leaf3stones.hy2droid.data.HysteriaUri
 import us.leaf3stones.hy2droid.data.LocalNetwork
 import us.leaf3stones.hy2droid.data.Profile
+import us.leaf3stones.hy2droid.proxy.PrivateDns
 import us.leaf3stones.hy2droid.ui.theme.Hy2droidTheme
 
 class MainActivity : ComponentActivity() {
@@ -164,10 +165,12 @@ private fun AppRoot(
         var scannerOpen by rememberSaveable { mutableStateOf(false) }
         var addMenuOpen by rememberSaveable { mutableStateOf(false) }
         var localNetworkDialog by rememberSaveable { mutableStateOf(false) }
+        var privateDnsSplitDialog by rememberSaveable { mutableStateOf<String?>(null) }
 
         // The editor works on the stored profile: the ViewModel survives a
         // rotation, so this resolves on the first frame after one.
         val profiles by vm.profiles.collectAsState()
+        val splitRoutingEnabled by vm.splitRoutingEnabled.collectAsState()
         val editing = editingId?.let { id -> profiles.firstOrNull { it.id == id } }
 
         // Restored from saved state after process death the id may resolve to
@@ -253,7 +256,7 @@ private fun AppRoot(
             }
         }
 
-        fun requestConnect(profile: Profile) {
+        fun proceedConnect(profile: Profile) {
             val needsLocalNetwork = Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN &&
                 LocalNetwork.requiresPermission(profile.server) &&
                 ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) !=
@@ -266,48 +269,58 @@ private fun AppRoot(
             }
         }
 
-        when {
+        fun requestConnect(profile: Profile) {
+            // With effective Private DNS, queries travel over DoT and the split
+            // router sees only IP flows: say so and let the user decide.
+            if (splitRoutingEnabled && PrivateDns.isEffective(context)) {
+                privateDnsSplitDialog = profile.id
+            } else {
+                proceedConnect(profile)
+            }
+        }
+
+            when {
             scannerOpen -> QrScannerScreen(
-                onResult = { text ->
-                    scannerOpen = false
-                    importLink(text)
-                },
-                onCancel = { scannerOpen = false },
-            )
-            // While a restored id is still unresolved, fall through to the list:
-            // opening the editor with `initial == null` would snapshot a fresh id
-            // and turn an edit into a duplicate, and rendering nothing leaves a
-            // blank screen until the store emits.
-            editorOpen && (editing != null || editingId == null) -> EditProfileScreen(
-                initial = editing,
-                onSave = { profile ->
-                    vm.save(profile)
-                    editorOpen = false
-                    editingId = null
-                },
-                onBack = {
-                    editorOpen = false
-                    editingId = null
-                },
-            )
-            splitTunnelOpen -> SplitTunnelScreen(
-                viewModel = vm,
-                onBack = { splitTunnelOpen = false },
-            )
-            blockRulesOpen -> BlockRulesScreen(
-                viewModel = vm,
-                onBack = { blockRulesOpen = false },
-            )
-            licensesOpen -> LicensesScreen(onBack = { licensesOpen = false })
-            aboutOpen -> AboutScreen(onBack = { aboutOpen = false })
-            settingsOpen -> SettingsScreen(
-                viewModel = vm,
-                onBack = { settingsOpen = false },
-                onOpenSplitTunnel = { splitTunnelOpen = true },
-                onOpenBlockRules = { blockRulesOpen = true },
-                onOpenAbout = { aboutOpen = true },
-                onOpenLicenses = { licensesOpen = true },
-            )
+            onResult = { text ->
+                scannerOpen = false
+                importLink(text)
+            },
+            onCancel = { scannerOpen = false },
+        )
+        // While a restored id is still unresolved, fall through to the list:
+        // opening the editor with `initial == null` would snapshot a fresh id
+        // and turn an edit into a duplicate, and rendering nothing leaves a
+        // blank screen until the store emits.
+        editorOpen && (editing != null || editingId == null) -> EditProfileScreen(
+            initial = editing,
+            onSave = { profile ->
+                vm.save(profile)
+                editorOpen = false
+                editingId = null
+            },
+            onBack = {
+                editorOpen = false
+                editingId = null
+            },
+        )
+        splitTunnelOpen -> SplitTunnelScreen(
+            viewModel = vm,
+            onBack = { splitTunnelOpen = false },
+        )
+        blockRulesOpen -> BlockRulesScreen(
+            viewModel = vm,
+            onBack = { blockRulesOpen = false },
+        )
+        licensesOpen -> LicensesScreen(onBack = { licensesOpen = false })
+        aboutOpen -> AboutScreen(onBack = { aboutOpen = false })
+        settingsOpen -> SettingsScreen(
+            viewModel = vm,
+            onBack = { settingsOpen = false },
+            onOpenSplitTunnel = { splitTunnelOpen = true },
+            onOpenBlockRules = { blockRulesOpen = true },
+            onOpenAbout = { aboutOpen = true },
+            onOpenLicenses = { licensesOpen = true },
+        )
             else -> HomeScreen(
                 viewModel = vm,
                 onAdd = { addMenuOpen = true },
@@ -343,6 +356,29 @@ private fun AppRoot(
                     addMenuOpen = false
                     editingId = null
                     editorOpen = true
+                },
+            )
+        }
+
+        privateDnsSplitDialog?.let { id ->
+            AlertDialog(
+                onDismissRequest = { privateDnsSplitDialog = null },
+                title = { Text(stringResource(R.string.private_dns_split_title)) },
+                text = { Text(stringResource(R.string.private_dns_split_message)) },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            privateDnsSplitDialog = null
+                            profiles.firstOrNull { it.id == id }?.let(::proceedConnect)
+                        },
+                    ) {
+                        Text(stringResource(R.string.private_dns_split_continue))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { privateDnsSplitDialog = null }) {
+                        Text(stringResource(R.string.action_cancel))
+                    }
                 },
             )
         }

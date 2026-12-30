@@ -69,29 +69,28 @@ repository.
 - **Answer ping locally** (Settings → Network → Advanced, off by default): Hysteria
   carries TCP and UDP, not ICMP, so the engine answers echo itself. Off by default
   because a fake reply makes ping useless as a diagnostic.
-- DNS has three modes (`DnsMode` in
-  `app/src/main/java/us/leaf3stones/hy2droid/proxy/DnsMode.kt`), set by two
-  controls under Settings → Network → Advanced.
-  - **Answer DNS in the tunnel** (on by default): the VPN pushes one resolver,
-    `192.0.2.53`. The engine intercepts queries sent to it, answers A queries at
-    once with an address from `198.18.0.0/15`, and forwards the name over SOCKS5 so
-    the server resolves it. That removes one round trip per name, the largest DNS
-    cost on a high-latency tunnel. Two limits follow: a mapped address is valid
-    only while the app is connected, so a client that resolves early and connects
-    later can fail, and IPv6-only destinations do not resolve at all.
-  - **Forwarded DNS** (the switch off): the TUN gets real resolvers, Quad9
+- DNS has two modes (`DnsMode` in
+  `app/src/main/java/us/leaf3stones/hy2droid/proxy/DnsMode.kt`), set by the
+  custom-DNS control under Settings → Network → Advanced.
+  - **Forwarded DNS** (default): the TUN gets real resolvers, Quad9
     (`9.9.9.9`, `2620:fe::fe`) with Cloudflare (`1.1.1.1`,
     `2606:4700:4700::1111`) as the backup. Android has no "no DNS means use the
     tunnel" mode — with an empty list it resolves through the underlying network,
-    so the queries leave over Wi-Fi and never reach the server.
-  - **Custom DNS server** (off by default) overrides the switch: a primary and an
-    optional secondary replace that list, and an empty list falls back to
-    Quad9/Cloudflare.
-  - Android's Private DNS setting takes precedence: names bypass the in-tunnel
-    resolver and the switch has no effect, and Settings shows a hint under the
-    switch. A resolver on port 53 inside the app is impossible, because Android
-    reserves privileged ports and `bind()` fails with `EACCES`; see
-    [native/tun2socks/README.md](native/tun2socks/README.md#mapped-dns-mapdns-what-the-app-uses-for-dns).
+    so the queries leave over Wi-Fi and never reach the server. The old in-tunnel
+    fake-IP resolver (`hev`'s `mapdns`) has been removed; names are always
+    resolved by real resolvers, and AAAA queries work normally.
+  - **Custom DNS server** (off by default): a primary and an optional secondary
+    replace that list, and an empty list falls back to Quad9/Cloudflare.
+  - Android's **Private DNS** takes precedence: queries travel over DoT (port
+    853) and the split router never sees their names. When split routing is on
+    and Private DNS is detected on an underlying network, connecting shows a
+    confirmation dialog; only IP rules and the final route apply after continuing.
+- **Split routing** (Settings → Network, off by default): one router module
+  (`libhy2router.so`) sits between tun2socks and the core. It intercepts DNS on
+  port 53, matches the selected direct list (domain suffixes plus IPv4/IPv6
+  CIDRs: None, China mainland, Iran, Russia), sends matches direct over the
+  underlying network and everything else through Hysteria. See
+  [Split routing](#split-routing-domain-and-ip-lists).
 - **Network handover**: switching Wi-Fi ↔ mobile restarts the core, so the session
   is back within a second instead of waiting out the 30 s QUIC idle timeout. The
   TUN and the tunnel engine stay up; flows in flight are reset and retried by the
@@ -146,7 +145,16 @@ repository.
   and a throughput update would bring it back at once.
 - **Dynamic color** (Material You, Settings → Appearance, on by default). Without
   it, on Android 11 or with the switch off, the theme is monochrome: black on white
-  in the light theme, white on near-black in the dark one.
+  in the light theme, white on near-black in the dark one. Every screen uses the same
+  hy2desk-style line icons. Settings and its sub-screens (edit profile, Split
+  tunneling, Blocked traffic, About, Licenses, the add menu) share one layout:
+  a back-arrow header, grouped rounded cards, uppercase section labels,
+  14/11.5sp rows and no leading row icons (cards pick `surfaceContainerLowest`
+  on light pages and `surfaceContainerHigh` on dark ones so they stay visible
+  under dynamic colour). The home screen keeps its TopAppBar and palette, with the same
+  20dp page margin, 20dp status card (26sp status, 11dp dot), 16dp profile rows
+  (16sp semibold name, 20dp menu icon) and 64dp rounded-20 action buttons with
+  28dp line icons.
 - Profile cards show the name only; *Show server address* (Settings → Appearance)
   adds the address.
 - Profiles and settings are in Android Auto Backup, secrets included, so a restore
@@ -157,8 +165,8 @@ repository.
 | Section | What is there |
 | --- | --- |
 | Appearance | *Dynamic color (Material You)* (on), *Show server address* (off), *Live traffic* (off) |
-| Network | *Split tunneling*, *Blocked traffic*, *Bypass local network* (off, Android 13+), *Tunnel MTU* (default 1500, 1280–1500) |
-| Advanced (collapsed) | *TCP buffer per connection* (64 / 128 / 256 KB, default 128), *Disable path MTU discovery* (off), *Answer ping locally* (off), *Answer DNS in the tunnel* (on), *Custom DNS server* (off; primary plus optional secondary), *Test latency on launch* (off) |
+| Network | *Split tunneling* (apps), *Blocked traffic*, *Bypass local network* (off, Android 13+), *Split routing* (off; direct list None / China mainland / Iran / Russia), *Tunnel MTU* (default 1500, 1280–1500) |
+| Advanced (collapsed) | *TCP buffer per connection* (64 / 128 / 256 KB, default 128), *Disable path MTU discovery* (off), *Answer ping locally* (off), *Custom DNS server* (off; primary plus optional secondary), *Test latency on launch* (off) |
 | Diagnostics | *Test tunnel* (name lookup, connect and download through the running tunnel), *Export logs* (see [Troubleshooting](#troubleshooting-and-diagnostics)) |
 | About | App version, the bundled core version read from the binary, and links to the repository, the issues and the licence. *Open source licenses* sits next to it and is covered under [Licences and the SBOM](#licences-and-the-sbom) |
 
@@ -226,9 +234,10 @@ is answered with a reset (so the client fails over immediately) and a blocked UD
 port is dropped. No part of a blocked flow reaches the core; the check is a bit
 lookup on the destination port in the accept and receive hooks, not a filter list.
 Changes apply on the next connection. With no rules the `misc` section carries no
-`block-*` line. Port 53 is left out while DNS is answered in the tunnel: a UDP rule
-that covers it is split around it, so blocking `1-1024` still blocks everything
-except 53.
+`block-*` line. Port 53 is always left out on both TCP and UDP: DNS travels through
+the tunnel to the pushed resolvers, so a rule that covers 53 is split around it and
+blocking `1-1024` still blocks everything except 53. A single-port rule for 53
+produces no `block-*` entry at all.
 
 ## Split tunnelling and local network
 
@@ -248,6 +257,44 @@ except 53.
   request is refused, a dialog explains why and links to the system app
   settings, and the VPN service refuses to start that node loudly instead of
   showing Connected with no traffic path (see [Security notes](#security-notes)).
+
+### Split routing (domain and IP lists)
+
+*Settings → Network → Split routing* is separate from app-based split tunnelling:
+all apps stay inside the VPN, and the router module decides per destination.
+
+| Direct list | Domains | IP allocations |
+| --- | --- | --- |
+| None (default) | — | — |
+| China mainland | v2fly `cn` | CN allocations, IPv4 + IPv6 |
+| Iran | `category-ir` | IR allocations, IPv4 + IPv6 |
+| Russia | `category-ru` | RU allocations, IPv4 + IPv6 |
+
+With split routing on, the service starts `libhy2router.so` and writes
+`filesDir/router-config.json` (mode 600, deleted on teardown, excluded from
+backup) with fresh router credentials, the core credentials, the list ID and the
+DNS upstreams. `tun2socks.yaml` then points at the router's loopback port instead
+of the core's. The router:
+
+- answers DNS queries on UDP and TCP port 53 (they arrive as ordinary flows via
+  tun2socks), resolving listed direct domains through the underlying network's
+  DNS servers for local CDN answers and everything else through the core (UDP
+  via its SOCKS5 UDP association, TCP/DIRECT as fallbacks); answers—including
+  NODATA and NXDOMAIN—are cached by TTL and A/AAAA answers feed a bounded
+  IP→domain table;
+- applies domain suffix rules first (from that table for connections that arrive
+  by IP), then IP CIDR rules, then the final route (proxy);
+- sends direct connections from its own sockets, which leave over the underlying
+  network because the app's UID is excluded from the VPN, and forwards proxied
+  connections to the core's authenticated loopback SOCKS5 listener;
+- supports TCP and UDP (SOCKS5 UDP ASSOCIATE).
+
+With effective Private DNS (DoT), port 53 is never used, so domain rules cannot
+match; the app shows a confirmation dialog on connect and the user can continue
+with IP rules only. Tile and always-on starts bypass the dialog. A network
+handover restarts the router as well as the core so its direct DNS servers follow
+the new network. The list data and the module are documented in
+[`native/router/README.md`](native/router/README.md).
 
 ## Languages
 
@@ -294,7 +341,10 @@ UI (Compose / Material 3)
                         ├─ exec libhysteria.so -c filesDir/hysteria.yaml
                         │    → 127.0.0.1:1080 (SOCKS5) + :1081 (HTTP)
                         │      both require per-session username/password
+                        ├─ (split routing on) exec libhy2router.so -config router-config.json
+                        │    SOCKS5 in → DNS :53 + direct lists → direct or core :1080
                         └─ libtun2socks.so (JNI): TUN fd → authenticated SOCKS5
+                             (to the router when split routing is on, else the core)
 ```
 
 The core runs as a child process with a local SOCKS5 listener.
@@ -333,6 +383,10 @@ revision recorded in the committed libraries is byte-identical
 (`-ffile-prefix-map` removes the build path); any other revision produces different
 code. See
 [`native/tun2socks/README.md`](native/tun2socks/README.md#reproducibility).
+The split-routing router (`libhy2router.so`, Go source in `router/`) is committed
+the same way, pinned by `native/router/SHA256SUMS` and checked by
+`scripts/router.sh verify`; its builds are byte-reproducible (see
+[`native/router/README.md`](native/router/README.md)).
 
 ## Repository layout
 
@@ -340,15 +394,19 @@ code. See
 | --- | --- |
 | `app/src/main/java/us/leaf3stones/hy2droid/ui` | Compose UI (home, profile editor, settings, split tunnel, blocked traffic, QR scanner) |
 | `app/src/main/java/us/leaf3stones/hy2droid/data` | `Profile`, `ProfileStore`, `SettingsStore`, `BlockRule`, `HysteriaConfigBuilder`, `HysteriaUri`, `ProfileOrdering`, `ProfileMerge`, `ProxyCredentials`, `Redact`, `DiagnosticsExporter`, `ConfigFile`, `CoreVersion`, `LanRanges` |
-| `app/src/main/java/us/leaf3stones/hy2droid/proxy` | `Hysteria2VpnService`, `VpnTileService`, `TunnelStatus` (`TunnelState.kt`), `Tun`, `Tun2socksConfig`, `DnsMode`, `NetworkSwitch`, `LatencyProbe`, `TunnelProbe`, `CoreLog` |
+| `app/src/main/java/us/leaf3stones/hy2droid/proxy` | `Hysteria2VpnService`, `VpnTileService`, `TunnelStatus` (`TunnelState.kt`), `Tun`, `Tun2socksConfig`, `DnsMode`, `RouterConfig`, `PrivateDns`, `NetworkSwitch`, `LatencyProbe`, `TunnelProbe`, `CoreLog` |
 | `app/src/main/res` | `values/strings.xml` and the six translations, `xml/locales_config.xml`, the backup rules |
-| `app/src/main/jniLibs` | `libtun2socks.so` (committed, see `native/tun2socks/`); `libhysteria.so` is downloaded at build time |
+| `app/src/main/jniLibs` | `libtun2socks.so` and `libhy2router.so` (committed, see `native/tun2socks/` and `native/router/`); `libhysteria.so` is downloaded at build time |
 | `native/tun2socks` | Patches applied on top of hev-socks5-tunnel (blocked-port rules, JNI names), plus `SHA256SUMS` pinning the four committed libraries |
+| `native/router` | `SHA256SUMS` pinning the four `libhy2router.so` binaries; `README.md` documents the module |
+| `router` | Go source of the split-routing module (SOCKS5, DNS interception, rule matching) plus embedded direct lists in `router/lists/` |
 | `native/LICENSES.tsv` | One row per bundled native component: version source, licence asset, upstream, SPDX id |
 | `core/core.properties` | Pinned Hysteria core version + per-ABI checksums |
 | `scripts/core.sh` | Fetch / verify / upgrade the core |
 | `scripts/repin-core.sh` | Move the core pin and update the files that repeat its version |
 | `scripts/tun2socks.sh` | Rebuild `libtun2socks.so` from the pinned upstream tag + patches |
+| `scripts/router.sh` | Rebuild, verify or inspect `libhy2router.so` |
+| `scripts/gen-split-lists.py` | Regenerate the domain and IP direct lists embedded in the router |
 | `scripts/prune-runs.sh` | Delete all but the newest three runs of the workflow calling it |
 | `.github/workflows` | `build.yml` (debug + unit tests + lint), `connected.yml` (instrumentation tests on an emulator), `release.yml` (signed release), `native.yml` (rebuild `libtun2socks.so`), `repin-core.yml` (open a pull request moving the core pin) |
 | `.github/ISSUE_TEMPLATE` | Issue forms: `bug_report.yml` (version, device, Test tunnel result, exported logs), `feature_request.yml` (scope checkboxes), and `config.yml` (contact links; blank issues are off) |
@@ -492,9 +550,9 @@ no-op as long as they match `core/core.properties`:
   ```bash
   HY2_GITHUB_MIRROR=https://gh-proxy.com/ scripts/core.sh upgrade app/vX.Y.Z
   ```
-- Nothing else in the build downloads binaries: `libtun2socks.so` is committed
-  (with its own `native/tun2socks/SHA256SUMS`), and the rest is Maven
-  dependencies.
+- Nothing else in the build downloads binaries: `libtun2socks.so` and
+  `libhy2router.so` are committed (each with its own `SHA256SUMS`), and the rest
+  is Maven dependencies.
 
 ABI mapping: `arm64-v8a` → `arm64`, `armeabi-v7a` → `armv7`, `x86_64` → `amd64`,
 `x86` → `386`. A core bump needs no app changes because the service only execs the
@@ -508,6 +566,8 @@ binary with `-c <config>`; if a release changes the YAML schema,
 | `scripts/core.sh` | Fetch / verify / upgrade the bundled Hysteria core (see [Bundled core](#bundled-core)) |
 | `scripts/repin-core.sh [tag\|latest]` | Move the core pin to an upstream release and update every file that repeats the version; `repin-core.yml` runs it and opens a pull request |
 | `scripts/tun2socks.sh` | Rebuild, verify or inspect `libtun2socks.so` (see below) |
+| `scripts/router.sh` | Rebuild, verify or inspect `libhy2router.so` (see below) |
+| `scripts/gen-split-lists.py` | Regenerate `router/lists/` (RIR stats + v2fly domain lists) |
 | `scripts/check-style.sh` | Enforce the `.editorconfig` rules; `--fix` rewrites the mechanical ones |
 | `scripts/check-locales.sh` | Fail when the `values-*/strings.xml` key sets differ from `values/strings.xml` (missing, extra, duplicate, or a changed element type) |
 | `scripts/check-docs.sh` | Fail when a Markdown link, a script, a workflow or the DOCS contents list disagrees with the repository |
@@ -536,11 +596,20 @@ first `android-ndk-*` with an `ndk-build` it finds under `<repo>/../../tools/`,
 and `TUN2SOCKS_BUILD` keeps the patched tree at a given path instead of a temp
 directory.
 
+`scripts/router.sh` has four subcommands:
+
+| Command | Description |
+| --- | --- |
+| `scripts/router.sh build [abi]` | Cross-compile `router/` into `app/src/main/jniLibs/<abi>/libhy2router.so` (needs Go and, for `x86_64`, an NDK via `ANDROID_NDK_HOME`) |
+| `scripts/router.sh verify` | Check the four committed binaries against `native/router/SHA256SUMS` and their 16 KB LOAD alignment (run in CI) |
+| `scripts/router.sh sha256` | Print the manifest; redirect it to refresh `native/router/SHA256SUMS` |
+| `scripts/router.sh info` | Sizes and LOAD alignment of the four binaries |
+
 ## Continuous integration and releases
 
 | Workflow | Trigger | Output |
 | --- | --- | --- |
-| `.github/workflows/build.yml` | push to `main`, pull request, or manual | debug APK as a workflow artifact; gates: `scripts/check-style.sh`, `scripts/check-locales.sh`, `scripts/check-version-consistency.sh`, `scripts/check-release-version.sh`, `scripts/check-docs.sh`, `testDebugUnitTest`, `lintDebug`; a second job builds the release variant + AAB unsigned |
+| `.github/workflows/build.yml` | push to `main`, pull request, or manual | debug APK as a workflow artifact; gates: `scripts/check-style.sh`, `scripts/check-locales.sh`, `scripts/check-version-consistency.sh`, `scripts/check-release-version.sh`, `scripts/check-docs.sh`, core/router binary verification, `testDebugUnitTest`, `lintDebug`; a second job builds the release variant + AAB unsigned |
 | `.github/workflows/connected.yml` | pull request (API 30), push to `main` / manual (API 30 and 36) | instrumentation-test report; gate: `connectedDebugAndroidTest` on an emulator |
 | `.github/workflows/release.yml` | pushing a `v*` tag, or manual with a version | signed release APKs, a signed AAB for Play, `SHA256SUMS.txt`, `BUILD-INFO.txt`, a build attestation, and a GitHub Release |
 | `.github/workflows/native.yml` | manual | rebuilt `libtun2socks.so` for all four ABIs, as an artifact |
@@ -615,7 +684,7 @@ Three records describe what ships, and each has a CI check:
 | What exactly is inside the built APK? | `hy2droid-<version>.spdx.json`, SPDX 2.3 | generated in `release.yml`, attached to the release |
 
 All three reach the user through *Settings → About → Open source licenses*, which
-lists every Maven artefact and both native components with versions, licence ids and
+lists every Maven artefact and the bundled components with versions, licence ids and
 the full licence texts. The list is generated at build time from Licensee's report
 and the committed licence assets, so nothing on that screen is fetched and it works
 offline.
@@ -738,8 +807,9 @@ What is deterministic, and how you can check it:
 | `versionName`/`versionCode` | `git describe` (or the release input); code = `major*1e6 + minor*1e3 + patch` | `scripts/version.sh print` |
 | Hysteria core | version + four SHA-256 in `core/core.properties`, verified after every fetch | `scripts/core.sh verify` |
 | `libtun2socks.so` | `native/tun2socks/SHA256SUMS`, and a rebuild is byte-identical with the NDK revision the committed libraries record | `scripts/tun2socks.sh verify` |
+| `libhy2router.so` | `native/router/SHA256SUMS`, byte-reproducible builds from `router/` | `scripts/router.sh verify` |
 | `SHA256SUMS.txt` | sorted by file name, no clock | `sha256sum -c` |
-| `BUILD-INFO.txt` | commit, versions, core, tun2socks hashes, certificate; sorted, no clock | attached to the release |
+| `BUILD-INFO.txt` | commit, versions, core, tun2socks and router hashes, certificate; sorted, no clock | attached to the release |
 | Artefacts → workflow | Sigstore attestation from the release workflow's OIDC identity | `gh attestation verify <file> --repo noelbennettz/Hy2droid` |
 
 What is **not** deterministic:
@@ -827,13 +897,21 @@ only in the app's storage. Copy the share links out first if you might come back
   the price for a backup restore that keeps working on a new phone. A Keystore
   wrapper would stop neither path, and it would cost a restore that silently loses
   every password.
-- The two session YAML files (`filesDir/hysteria.yaml` for the core and
-  `filesDir/tun2socks.yaml` for the tunnel engine) are written with fresh local
-  proxy credentials and deleted when the tunnel stops; they, the `.tmp` files an
-  interrupted atomic write would leave behind, and the core log are all excluded
-  from backups. The core's loopback SOCKS5/HTTP listeners require those
-  per-session credentials, so other apps cannot use them or slip past split
-  tunnelling through them.
+- The session files (`filesDir/hysteria.yaml` for the core,
+  `filesDir/tun2socks.yaml` for the tunnel engine, and `filesDir/router-config.json`
+  for the split-routing router) are written mode 0600 with fresh per-session
+  loopback credentials and deleted when the tunnel stops; they, the `.tmp` files
+  an interrupted atomic write would leave behind, and the core log are all
+  excluded from backups. The core's loopback SOCKS5/HTTP listeners and the
+  router's loopback SOCKS5 listener require those per-session credentials, so
+  other apps cannot use them or slip past split tunnelling through them.
+- **Split-routing DNS behaviour**: with split routing on, the router answers DNS
+  for the pushed resolvers. Listed direct domains are resolved through the
+  underlying network's DNS (queries leave the tunnel); other domains are resolved
+  through the core. If that proxied lookup fails both UDP and TCP, the router
+  falls back to the underlying resolver so DNS keeps working. With Private DNS
+  active the router never sees port 53 at all and only IP rules apply (the app
+  asks for confirmation on connect; tile and always-on starts skip the dialog).
 - Exported diagnostics mask `auth`, obfs `password`, and the local proxy
   `username` / `password`, and drop core log lines that carry a share link.
   Nothing else in the app writes the secret anywhere (not the notification, not
@@ -912,20 +990,22 @@ path.
 ### Does the app trigger the 16 KB page-size compatibility warning on Android 15+?
 
 No. A native library must be LOAD-aligned to 16 KB to be mapped on a 16 KB-page
-kernel, and both are: `libtun2socks.so` on all four ABIs, the bundled core on
-`arm64-v8a` and `x86_64`. The core's 32-bit builds stay at 4 KB, which is what
-`scripts/core.sh verify` requires — those libraries are never loaded by such a
-kernel. `libtun2socks.so` keeps the alignment on the 32-bit ABIs too, which costs
-nothing there and keeps one build rule. `scripts/tun2socks.sh info` prints the
-alignment of whichever core is bundled.
+kernel: `libtun2socks.so` on all four ABIs, `libhy2router.so` on `arm64-v8a` and
+`x86_64` (the x86_64 build is externally linked through the NDK for 16 KB pages),
+and the bundled core on `arm64-v8a` and `x86_64`. The 32-bit builds stay at 4 KB,
+which is what `scripts/core.sh verify` and `scripts/router.sh verify` allow — those
+libraries are never loaded by such a kernel. `libtun2socks.so` keeps the alignment
+on the 32-bit ABIs too, which costs nothing there and keeps one build rule.
+`scripts/tun2socks.sh info` prints the alignment of whichever core is bundled.
 
 ### Connected, but pages do not load — where do I start?
 
-Run *Settings → Diagnostics → Test tunnel*. If the name lookup fails, the DNS mode
-is the suspect (a mapped address from *Answer DNS in the tunnel* only lives as long
-as the session); if the connect fails, the status card names the reason (TLS,
-password, obfs mismatch); if the download fails, turn *Answer DNS in the tunnel*
-off once, then export the logs.
+Run *Settings → Diagnostics → Test tunnel*. If the name lookup fails, check the
+system Private DNS / configured DNS server (with split routing on, the router
+answers port 53 queries); if the connect fails, the status card names the reason
+(TLS, password, obfs mismatch); if the download fails, export the logs and compare
+with the split-routing direct list (a target routed direct must be reachable on the
+underlying network).
 
 ### Does the app collect anything?
 

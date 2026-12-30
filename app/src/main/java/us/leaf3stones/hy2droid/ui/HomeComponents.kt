@@ -12,8 +12,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Card
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -21,7 +23,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import us.leaf3stones.hy2droid.R
 import us.leaf3stones.hy2droid.data.CoreProblem
 import us.leaf3stones.hy2droid.proxy.TunnelState
@@ -37,45 +41,61 @@ fun ConnectionCard(
     profileName: String? = null,
     problem: CoreProblem? = null,
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(20.dp)) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = hyCardColor(),
+    ) {
+        Column(Modifier.padding(horizontal = 22.dp, vertical = 20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier
-                        .size(10.dp)
+                        .size(11.dp)
                         .clip(CircleShape)
                         .background(statusColor(state)),
                 )
                 Spacer(Modifier.width(10.dp))
-                Text(text = statusLabel(state), style = MaterialTheme.typography.titleLarge)
+                Text(
+                    text = statusLabel(state),
+                    fontSize = 26.sp,
+                    lineHeight = 32.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = (-0.2).sp,
+                )
             }
 
             // Which node is actually up. The list keeps its own selection, so this
             // is the only place that answers "am I on the profile I just tapped?".
             if (profileName != null) {
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(
                     text = profileName,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp,
+                    color = colors.onSurfaceVariant,
                 )
             }
 
             if (state is TunnelState.Connected && showTraffic) {
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(12.dp))
+                HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.5f))
+                Spacer(Modifier.height(10.dp))
                 Text(
                     text = "↑ " + formatBytes(stats.tx) + "    ↓ " + formatBytes(stats.rx),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 12.5.sp,
+                    lineHeight = 18.sp,
+                    color = colors.onSurfaceVariant,
                 )
             }
 
             if (problem != null) {
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
                 Text(
                     text = stringResource(problemHint(problem)),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
+                    fontSize = 12.5.sp,
+                    lineHeight = 18.sp,
+                    color = colors.error,
                 )
             }
 
@@ -83,8 +103,9 @@ fun ConnectionCard(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = state.message,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp,
+                    color = colors.error,
                 )
             }
         }
@@ -115,7 +136,7 @@ private fun statusLabel(state: TunnelState): String = when (state) {
 @Composable
 private fun statusColor(state: TunnelState): Color = when (state) {
     TunnelState.Connected -> MaterialTheme.colorScheme.primary
-    TunnelState.Connecting, TunnelState.Disconnecting -> MaterialTheme.colorScheme.tertiary
+    TunnelState.Connecting, TunnelState.Disconnecting -> WarningColor
     is TunnelState.Error -> MaterialTheme.colorScheme.error
     TunnelState.Idle -> MaterialTheme.colorScheme.outline
 }

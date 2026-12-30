@@ -109,20 +109,14 @@ val DEFAULT_BLOCK_RULES: List<BlockRule> = listOf(BlockRule.QUIC)
 fun List<BlockRule>.tcpPortSpec(): String = portSpec(udp = false)
 
 /**
- * The `misc.block-udp` value: comma separated ports/ranges, `""` when nothing
- * applies.
+ * The `misc.block-udp` value: comma separated ports/ranges, `""` when nothing applies.
  *
- * [excludingPort] carves one port out of the result. Used for port 53 when DNS
- * is answered inside the tunnel: the engine checks the mapped-DNS destination
- * before the block list, but a rule covering 53 makes the failure
- * order-dependent, so the port is simply not blocked. Ranges are split, not
- * dropped, so blocking `1-1024` still blocks everything around 53.
+ * Port 53 is carved out of both protocols: DNS queries travel through the
+ * tunnel to the pushed resolvers, so blocking port 53 by accident would take
+ * name resolution down with no visible clue. Ranges are split, not dropped, so
+ * blocking `1-1024` still blocks everything around 53.
  */
-fun List<BlockRule>.udpPortSpec(excludingPort: Int? = null): String =
-    filter { it.udp }
-        .sortedBy { it.portFrom }
-        .flatMap { it.portSpecsSkipping(excludingPort) }
-        .joinToString(",")
+fun List<BlockRule>.udpPortSpec(): String = portSpec(udp = true)
 
 /** This rule as one or two `from-to` specs, with [port] removed when covered. */
 internal fun BlockRule.portSpecsSkipping(port: Int?): List<String> {
@@ -136,10 +130,13 @@ internal fun BlockRule.portSpecsSkipping(port: Int?): List<String> {
 private fun portRangeSpec(from: Int, to: Int): String =
     if (from == to) from.toString() else "$from-$to"
 
+private const val DNS_PORT = 53
+
 private fun List<BlockRule>.portSpec(udp: Boolean): String =
     filter { if (udp) it.udp else it.tcp }
         .sortedBy { it.portFrom }
-        .joinToString(",") { it.portSpec }
+        .flatMap { it.portSpecsSkipping(DNS_PORT) }
+        .joinToString(",")
 
 
 /** Persisted form: one [BlockRule.encode] string per entry. */

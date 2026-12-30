@@ -76,11 +76,18 @@ class DiagnosticsExporter(private val context: Context) {
         sb.append("  custom DNS: ").append(
             runCatching { settings.customDnsEnabled.first() }.getOrDefault(false),
         ).append('\n')
-        sb.append("  DNS in tunnel: ").append(
-            runCatching { settings.localDnsEnabled.first() }.getOrDefault(false),
-        ).append('\n')
         sb.append("  bypass LAN: ").append(
             runCatching { settings.bypassLan.first() }.getOrDefault(false),
+        ).append('\n')
+        sb.append("  split routing: ").append(
+            if (runCatching { settings.splitRoutingEnabled.first() }.getOrDefault(false)) {
+                "on (" + runCatching { settings.splitList.first() }.getOrDefault("none") + ")"
+            } else {
+                "off"
+            },
+        ).append('\n')
+        sb.append("  private DNS active: ").append(
+            runCatching { us.leaf3stones.hy2droid.proxy.PrivateDns.isEffective(context) }.getOrDefault(false),
         ).append('\n')
         // MTU and PMTU are the two knobs for "it connects but nothing loads",
         // so a diagnostics zip without them cannot answer the first question.

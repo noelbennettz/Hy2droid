@@ -1,25 +1,24 @@
 package us.leaf3stones.hy2droid.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.PowerSettingsNew
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -33,7 +32,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import us.leaf3stones.hy2droid.R
 import us.leaf3stones.hy2droid.data.Profile
 import us.leaf3stones.hy2droid.data.ProfileOrdering
@@ -87,19 +88,30 @@ fun HomeScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.app_name)) },
+                title = {
+                    Text(
+                        text = stringResource(R.string.app_name),
+                        modifier = Modifier.padding(start = 4.dp),
+                    )
+                },
                 actions = {
-                    IconButton(onClick = onOpenSettings) {
+                    IconButton(
+                        onClick = onOpenSettings,
+                        modifier = Modifier.padding(end = 4.dp),
+                    ) {
                         Icon(
-                            imageVector = Icons.Filled.Settings,
+                            imageVector = HyIcons.Settings,
                             contentDescription = stringResource(R.string.settings_title),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 },
             )
         },
         floatingActionButton = {
+            val colors = MaterialTheme.colorScheme
             Row(
+                modifier = Modifier.padding(end = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -107,34 +119,40 @@ fun HomeScreen(
                 // deleted by an older build can still be carrying traffic, and
                 // without this button there would be no way to disconnect.
                 if (selectedProfile != null || active) {
-                    FloatingActionButton(
+                    Surface(
                         onClick = {
                             if (active) onDisconnect() else selectedProfile?.let(onConnect)
                         },
-                        containerColor = if (active) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceVariant
-                        },
+                        shape = RoundedCornerShape(20.dp),
+                        color = if (active) colors.primaryContainer else colors.surfaceVariant,
+                        contentColor = if (active) colors.primary else colors.onSurfaceVariant,
+                        modifier = Modifier.size(64.dp),
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.PowerSettingsNew,
-                            contentDescription = stringResource(
-                                if (active) R.string.action_disconnect else R.string.action_connect,
-                            ),
-                            tint = if (active) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                        )
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = HyIcons.Power,
+                                contentDescription = stringResource(
+                                    if (active) R.string.action_disconnect else R.string.action_connect,
+                                ),
+                                modifier = Modifier.size(28.dp),
+                            )
+                        }
                     }
                 }
-                FloatingActionButton(onClick = onAdd) {
-                    Icon(
-                        imageVector = Icons.Filled.Add,
-                        contentDescription = stringResource(R.string.action_add_profile),
-                    )
+                Surface(
+                    onClick = onAdd,
+                    shape = RoundedCornerShape(20.dp),
+                    color = colors.surfaceVariant,
+                    contentColor = colors.onSurface,
+                    modifier = Modifier.size(64.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = HyIcons.Plus,
+                            contentDescription = stringResource(R.string.action_add_profile),
+                            modifier = Modifier.size(28.dp),
+                        )
+                    }
                 }
             }
         },
@@ -143,9 +161,9 @@ fun HomeScreen(
             modifier = Modifier
                 .padding(padding)
                 .fillMaxSize()
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = 20.dp),
         ) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
             ConnectionCard(
                 state = tunnelState,
                 stats = stats,
@@ -153,18 +171,19 @@ fun HomeScreen(
                 profileName = activeProfile?.let { it.name.ifBlank { it.authority } },
                 problem = problem,
             )
-            Spacer(Modifier.height(20.dp))
             Text(
                 text = stringResource(R.string.profiles_title),
-                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(start = 4.dp, top = 22.dp, bottom = 10.dp),
+                fontSize = 15.sp,
+                lineHeight = 20.sp,
+                fontWeight = FontWeight.SemiBold,
             )
-            Spacer(Modifier.height(8.dp))
             if (profiles.isEmpty()) {
                 EmptyState(Modifier.weight(1f))
             } else {
                 LazyColumn(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     items(orderedProfiles, key = { it.id }) { profile ->
                         ProfileRow(

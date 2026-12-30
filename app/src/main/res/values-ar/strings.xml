@@ -79,17 +79,14 @@
 
     <!-- Settings -->
     <string name="settings_title">الإعدادات</string>
-    <string name="settings_dynamic_color">ألوان ديناميكية (Material You)</string>
     <string name="settings_show_address">عرض عنوان الخادم</string>
     <string name="settings_show_address_summary">إظهار المضيف والمنفذ على بطاقات الملفات الشخصية</string>
     <string name="settings_show_traffic">حركة البيانات المباشرة</string>
     <string name="settings_show_traffic_summary">إظهار معدل النقل في بطاقة الحالة وفي الإشعار</string>
     <string name="settings_fake_icmp">الرد على ping محليًا</string>
     <string name="settings_fake_icmp_summary">لا ينقل Hysteria سوى TCP وUDP، لذا لا يمر ICMP. عند التفعيل يرد النفق على ping بنفسه: تتوقف التطبيقات والألعاب التي تفحص الاتصال عن الشكوى، لكن ping لم يعد يخبرك بشيء عن المسار.</string>
-    <string name="settings_private_dns_hint">DNS الخاص في النظام مفعّل: تُحلَّل الأسماء خارج النفق، لذا لا أثر لهذا الخيار.</string>
-    <string name="settings_dns_in_tunnel">الرد على DNS داخل النفق</string>
-    <string name="settings_dns_in_tunnel_summary">يرد النفق على الأسماء ويمرر الاسم ليجري تحليله على الخادم: بلا رحلة DNS. يتطلب مُحلِّلًا يعمل على الخادم. يُتجاهل عند تعيين خادم DNS مخصص.</string>
     <string name="settings_custom_dns">خادم DNS مخصص</string>
+    <string name="settings_dynamic_color">ألوان ديناميكية (Material You)</string>
     <string name="settings_section_appearance">المظهر</string>
     <string name="settings_section_network">الشبكة</string>
     <string name="split_tunnel_summary">اختر التطبيقات التي تتجاوز VPN</string>
@@ -188,4 +185,17 @@
     <string name="licenses_native_note">النصوص نفسها موجودة في NOTICE داخل مستودع المصدر. لا يُحمّل أي شيء في هذه الشاشة من الشبكة.</string>
     <string name="settings_advanced">إعدادات متقدمة</string>
     <string name="settings_advanced_summary">المخازن المؤقتة و MTU للمسار و DNS وإعدادات أخرى نادرًا ما تحتاج إلى تغيير</string>
+    <string name="error_router_config">تعذّر كتابة إعدادات التوجيه الانتقائي.</string>
+    <string name="error_router_start">تعذّر تشغيل وحدة التوجيه الانتقائي.</string>
+    <string name="error_router_exited">توقفت وحدة التوجيه الانتقائي بشكل غير متوقع (الرمز %1$d).</string>
+    <string name="settings_split_routing">التوجيه الانتقائي</string>
+    <string name="settings_split_routing_summary">النطاقات ونطاقات IP المدرجة تتصل مباشرة، والباقي يمر عبر Hysteria</string>
+    <string name="settings_split_list">القائمة المباشرة</string>
+    <string name="split_list_none">لا شيء (كل شيء عبر الوكيل)</string>
+    <string name="split_list_china">الصين القارية</string>
+    <string name="split_list_iran">إيران</string>
+    <string name="split_list_russia">روسيا</string>
+    <string name="private_dns_split_title">خدمة DNS الخاصة مفعّلة</string>
+    <string name="private_dns_split_message">يرسل DNS الخاص في النظام الاستعلامات عبر DoT، لذا لا يرى التوجيه الانتقائي أسماء النطاقات. تُطبَّق قواعد IP والمسار النهائي فقط، وتبقى قواعد النطاقات غير فعّالة. تابع فقط إذا كان هذا مقصودًا.</string>
+    <string name="private_dns_split_continue">متابعة</string>
 </resources>

@@ -32,13 +32,14 @@ class SettingsStore(private val context: Context) {
     private val keyDnsServer = stringPreferencesKey("custom_dns_server")
     private val keyDnsServer2 = stringPreferencesKey("custom_dns_server2")
     private val keyBypassLan = booleanPreferencesKey("bypass_lan")
+    private val keySplitEnabled = booleanPreferencesKey("split_routing_enabled")
+    private val keySplitList = stringPreferencesKey("split_routing_list")
     private val keyBlockRules = stringPreferencesKey("block_rules")
     private val keyShowAddress = booleanPreferencesKey("show_server_address")
     private val keyAutoTestLatency = booleanPreferencesKey("auto_test_latency")
     private val keyDisablePmtud = booleanPreferencesKey("disable_path_mtu_discovery")
     private val keyMtu = intPreferencesKey("tunnel_mtu")
     private val keyShowTraffic = booleanPreferencesKey("show_live_traffic")
-    private val keyLocalDns = booleanPreferencesKey("answer_dns_locally")
     private val keyTcpBuffer = intPreferencesKey("tcp_buffer_kb")
     private val keyFakeIcmp = booleanPreferencesKey("answer_ping_locally")
 
@@ -90,16 +91,6 @@ class SettingsStore(private val context: Context) {
         .map { it[keyDnsServer2] ?: "" }
 
     /**
-     * Whether names are answered inside the tunnel (hev's `mapdns`) instead of
-     * being forwarded to a public resolver. Default on: the answer is instant and
-     * the *name* travels in the SOCKS5 request, so the server resolves it with no
-     * extra round trip — which is what a high-latency tunnel needs most.
-     * Ignored while a custom DNS server is set — see `proxy/dnsMode()`.
-     */
-    val localDnsEnabled: Flow<Boolean> = context.settingsDataStore.data
-        .map { it[keyLocalDns] ?: true }
-
-    /**
      * Per-connection TCP send buffer of the tunnel engine, in KiB.
      *
      * The tun hop between the app and the engine is local, so this is a burst
@@ -127,6 +118,14 @@ class SettingsStore(private val context: Context) {
     /** Whether local-network ranges bypass the tunnel. Default off; Android 13+. */
     val bypassLan: Flow<Boolean> = context.settingsDataStore.data
         .map { it[keyBypassLan] ?: false }
+
+    /** Whether the split-routing router module sits between tun2socks and the core. */
+    val splitRoutingEnabled: Flow<Boolean> = context.settingsDataStore.data
+        .map { it[keySplitEnabled] ?: false }
+
+    /** Direct list ID used by split routing (see [SplitRouting.LISTS]). */
+    val splitList: Flow<String> = context.settingsDataStore.data
+        .map { SplitRouting.normalize(it[keySplitList] ?: SplitRouting.NONE) }
 
     /**
      * TUN interface MTU. Defaults to 1500: the TUN only feeds the local tunnel
@@ -184,13 +183,16 @@ class SettingsStore(private val context: Context) {
         context.settingsDataStore.edit { it[keyDnsServer2] = server }
     }
 
-    suspend fun setLocalDnsEnabled(enabled: Boolean) {
-        context.settingsDataStore.edit { it[keyLocalDns] = enabled }
-    }
-
-
     suspend fun setBypassLan(enabled: Boolean) {
         context.settingsDataStore.edit { it[keyBypassLan] = enabled }
+    }
+
+    suspend fun setSplitRoutingEnabled(enabled: Boolean) {
+        context.settingsDataStore.edit { it[keySplitEnabled] = enabled }
+    }
+
+    suspend fun setSplitList(list: String) {
+        context.settingsDataStore.edit { it[keySplitList] = SplitRouting.normalize(list) }
     }
 
     suspend fun setMtu(mtu: Int) {

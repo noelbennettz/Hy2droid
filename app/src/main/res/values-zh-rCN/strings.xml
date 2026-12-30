@@ -79,17 +79,14 @@
 
     <!-- Settings -->
     <string name="settings_title">设置</string>
-    <string name="settings_dynamic_color">动态取色（Material You）</string>
     <string name="settings_show_address">显示服务器地址</string>
     <string name="settings_show_address_summary">在配置卡片上显示主机和端口</string>
     <string name="settings_show_traffic">实时流量</string>
     <string name="settings_show_traffic_summary">在状态卡片和通知中显示传输速率</string>
     <string name="settings_fake_icmp">本机回应 ping</string>
     <string name="settings_fake_icmp_summary">Hysteria 只承载 TCP 与 UDP，ICMP 无法通过。开启后隧道自行回应 ping：靠 ping 判断连通性的应用与游戏不会误判，但 ping 从此不能用来诊断链路。</string>
-    <string name="settings_private_dns_hint">系统的 Private DNS 已开启：域名在隧道外解析，此开关不生效。</string>
-    <string name="settings_dns_in_tunnel">在隧道内应答 DNS</string>
-    <string name="settings_dns_in_tunnel_summary">隧道自行应答域名并转发域名，由服务器解析：没有 DNS 往返。需要服务器端 DNS 可用；设置自定义 DNS 时不生效。</string>
     <string name="settings_custom_dns">自定义 DNS 服务器</string>
+    <string name="settings_dynamic_color">动态取色（Material You）</string>
     <string name="settings_section_appearance">外观</string>
     <string name="settings_section_network">网络</string>
     <string name="split_tunnel_summary">选择要绕过 VPN 的应用</string>
@@ -188,4 +185,17 @@
     <string name="licenses_native_note">同样的文本也在源代码仓库的 NOTICE 里。这个画面不会从网络加载任何内容。</string>
     <string name="settings_advanced">高级</string>
     <string name="settings_advanced_summary">缓冲区、路径 MTU、DNS 等平时很少需要改动的设置</string>
+    <string name="error_router_config">无法写入分流配置文件。</string>
+    <string name="error_router_start">分流模块启动失败。</string>
+    <string name="error_router_exited">分流模块意外停止（代码 %1$d）。</string>
+    <string name="settings_split_routing">分流路由</string>
+    <string name="settings_split_routing_summary">列表内的域名和 IP 范围直连，其余走 Hysteria</string>
+    <string name="settings_split_list">直连列表</string>
+    <string name="split_list_none">无（全部走代理）</string>
+    <string name="split_list_china">中国大陆</string>
+    <string name="split_list_iran">伊朗</string>
+    <string name="split_list_russia">俄罗斯</string>
+    <string name="private_dns_split_title">隐私 DNS 已启用</string>
+    <string name="private_dns_split_message">系统隐私 DNS 通过 DoT 发送查询，分流模块看不到域名，只会应用 IP 规则和最终路由，域名规则不会生效。清楚用途再点继续。</string>
+    <string name="private_dns_split_continue">继续</string>
 </resources>

@@ -14,44 +14,21 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Apps
-import androidx.compose.material.icons.filled.Block
-import androidx.compose.material.icons.filled.BugReport
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Dns
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Lan
-import androidx.compose.material.icons.filled.NetworkCheck
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.SettingsEthernet
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.Straighten
-import androidx.compose.material.icons.filled.SwapVert
-import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -65,18 +42,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import us.leaf3stones.hy2droid.R
 import us.leaf3stones.hy2droid.data.DiagnosticsExporter
 import us.leaf3stones.hy2droid.data.LanRanges
 import us.leaf3stones.hy2droid.data.SettingsStore
+import us.leaf3stones.hy2droid.data.SplitRouting
 import us.leaf3stones.hy2droid.proxy.BenchResult
 import us.leaf3stones.hy2droid.proxy.BenchStep
 import us.leaf3stones.hy2droid.proxy.TunnelProbe
@@ -93,7 +71,6 @@ private fun isValidIp(value: String): Boolean {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     viewModel: MainViewModel,
@@ -109,8 +86,10 @@ fun SettingsScreen(
     val dnsEnabled by viewModel.customDnsEnabled.collectAsState()
     val dns1 by viewModel.customDnsServer.collectAsState()
     val dns2 by viewModel.customDnsServer2.collectAsState()
-    val localDns by viewModel.localDnsEnabled.collectAsState()
     val bypassLan by viewModel.bypassLan.collectAsState()
+    val splitEnabled by viewModel.splitRoutingEnabled.collectAsState()
+    val splitList by viewModel.splitList.collectAsState()
+    var splitListDialogOpen by remember { mutableStateOf(false) }
     val autoTestLatency by viewModel.autoTestLatency.collectAsState()
     val disablePmtud by viewModel.disablePathMtuDiscovery.collectAsState()
     val mtu by viewModel.mtu.collectAsState()
@@ -130,17 +109,6 @@ fun SettingsScreen(
     // SAF: the user picks where the zip goes, so there is no storage permission
     // to ask for and no FileProvider to declare.
     val context = LocalContext.current
-    // Private DNS (DoT/DoH) sends queries to its own endpoint, straight past the
-    // in-tunnel cache. Worth saying out loud instead of leaving users guessing.
-    // The key is not in the public SDK, but Global settings are readable by name.
-    val privateDnsOn = remember {
-        try {
-            val mode = Settings.Global.getString(context.contentResolver, PRIVATE_DNS_MODE)
-            mode != null && mode != PRIVATE_DNS_OFF
-        } catch (_: Exception) {
-            false
-        }
-    }
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/zip"),
     ) { uri ->
@@ -187,248 +155,261 @@ fun SettingsScreen(
     val dns2Valid = dns2Text.isBlank() || isValidIp(dns2Text)
     val dnsSavable = dns1Valid && dns2Valid
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.settings_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.action_back),
-                        )
-                    }
-                },
-            )
-        },
-    ) { padding ->
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+      Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
+        HyScreenHeader(stringResource(R.string.settings_title), onBack)
         Column(
-            modifier = Modifier
-                .padding(padding)
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState()),
+            Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp),
         ) {
-            SectionHeader(stringResource(R.string.settings_section_appearance))
-            SwitchRow(
-                icon = Icons.Filled.Palette,
-                title = stringResource(R.string.settings_dynamic_color),
-                subtitle = null,
-                checked = dynamicColor,
-                testTag = "settings-row-dynamic-color",
-                onCheckedChange = viewModel::setDynamicColor,
-            )
-            HorizontalDivider()
-            SwitchRow(
-                icon = Icons.Filled.Public,
-                title = stringResource(R.string.settings_show_address),
-                subtitle = stringResource(R.string.settings_show_address_summary),
-                checked = showServerAddress,
-                onCheckedChange = viewModel::setShowServerAddress,
-            )
-            HorizontalDivider()
-            SwitchRow(
-                icon = Icons.Filled.Speed,
-                title = stringResource(R.string.settings_show_traffic),
-                subtitle = stringResource(R.string.settings_show_traffic_summary),
-                checked = showTraffic,
-                onCheckedChange = viewModel::setShowTraffic,
-            )
-            HorizontalDivider()
-            SectionHeader(stringResource(R.string.settings_section_network))
+            HySectionHeader(stringResource(R.string.settings_section_appearance))
+            HyGroup {
+                HySwitchRow(
+                    title = stringResource(R.string.settings_dynamic_color),
+                    subtitle = null,
+                    checked = dynamicColor,
+                    testTag = "settings-row-dynamic-color",
+                    onChange = viewModel::setDynamicColor,
+                )
+                HyRowDivider()
+                HySwitchRow(
+                    title = stringResource(R.string.settings_show_address),
+                    subtitle = stringResource(R.string.settings_show_address_summary),
+                    checked = showServerAddress,
+                    onChange = viewModel::setShowServerAddress,
+                )
+                HyRowDivider()
+                HySwitchRow(
+                    title = stringResource(R.string.settings_show_traffic),
+                    subtitle = stringResource(R.string.settings_show_traffic_summary),
+                    checked = showTraffic,
+                    onChange = viewModel::setShowTraffic,
+                )
+            }
+
+            HySectionHeader(stringResource(R.string.settings_section_network))
             // Everything below is read when the interface is created, so while a
             // tunnel is up the switches look applied but are not.
             if (active) {
-                Text(
+                HyNote(
                     text = stringResource(R.string.block_applies_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                    modifier = Modifier.padding(horizontal = 0.dp, vertical = 0.dp),
                 )
             }
-            ClickRow(
-                icon = Icons.Filled.Apps,
-                title = stringResource(R.string.split_tunnel_title),
-                subtitle = stringResource(R.string.split_tunnel_summary),
-                onClick = onOpenSplitTunnel,
-            )
-            HorizontalDivider()
-            ClickRow(
-                icon = Icons.Filled.Block,
-                title = stringResource(R.string.settings_blocked_traffic),
-                subtitle = stringResource(R.string.settings_blocked_traffic_summary),
-                onClick = onOpenBlockRules,
-            )
-            HorizontalDivider()
-            // `excludeRoute()` (a true bypass) only exists from Android 13; on older
-            // releases the row stays visible but disabled, so the feature is
-            // discoverable instead of silently missing.
-            val lanSupported = Build.VERSION.SDK_INT >= LanRanges.MIN_API
-            SwitchRow(
-                icon = Icons.Filled.Lan,
-                title = stringResource(R.string.settings_bypass_lan),
-                subtitle = if (lanSupported) {
-                    stringResource(R.string.settings_bypass_lan_summary)
-                } else {
-                    stringResource(R.string.settings_requires_android_13)
-                },
-                checked = lanSupported && bypassLan,
-                enabled = lanSupported,
-                onCheckedChange = viewModel::setBypassLan,
-            )
-            HorizontalDivider()
-            ClickRow(
-                icon = Icons.Filled.Straighten,
-                title = stringResource(R.string.settings_mtu),
-                subtitle = stringResource(R.string.settings_mtu_summary, mtu),
-                onClick = { mtuDialogOpen = true },
-            )
-            HorizontalDivider()
-            ExpandableSectionHeader(
-                title = stringResource(R.string.settings_advanced),
-                subtitle = stringResource(R.string.settings_advanced_summary),
-                expanded = advancedSection.isExpanded,
-                testTag = "settings-row-advanced",
-                onClick = { advancedSection = advancedSection.toggled() },
-            )
-            if (advancedSection.isExpanded) {
-                ClickRow(
-                    icon = Icons.Filled.SwapVert,
-                    title = stringResource(R.string.settings_tcp_buffer),
-                    subtitle = stringResource(R.string.settings_tcp_buffer_summary, tcpBufferKb),
-                    onClick = { tcpBufferDialogOpen = true },
+            HyGroup {
+                HyNavRow(
+                    title = stringResource(R.string.split_tunnel_title),
+                    subtitle = stringResource(R.string.split_tunnel_summary),
+                    onClick = onOpenSplitTunnel,
                 )
-                HorizontalDivider()
-                SwitchRow(
-                    icon = Icons.Filled.SettingsEthernet,
-                    title = stringResource(R.string.settings_disable_pmtud),
-                    subtitle = stringResource(R.string.settings_disable_pmtud_summary),
-                    checked = disablePmtud,
-                    onCheckedChange = viewModel::setDisablePathMtuDiscovery,
+                HyRowDivider()
+                HyNavRow(
+                    title = stringResource(R.string.settings_blocked_traffic),
+                    subtitle = stringResource(R.string.settings_blocked_traffic_summary),
+                    onClick = onOpenBlockRules,
                 )
-                HorizontalDivider()
-                SwitchRow(
-                    icon = Icons.Filled.Public,
-                    title = stringResource(R.string.settings_fake_icmp),
-                    subtitle = stringResource(R.string.settings_fake_icmp_summary),
-                    checked = fakeIcmp,
-                    onCheckedChange = viewModel::setFakeIcmp,
+                HyRowDivider()
+                // `excludeRoute()` (a true bypass) only exists from Android 13; on
+                // older releases the row stays visible but disabled, so the
+                // feature is discoverable instead of silently missing.
+                val lanSupported = Build.VERSION.SDK_INT >= LanRanges.MIN_API
+                HySwitchRow(
+                    title = stringResource(R.string.settings_bypass_lan),
+                    subtitle = if (lanSupported) {
+                        stringResource(R.string.settings_bypass_lan_summary)
+                    } else {
+                        stringResource(R.string.settings_requires_android_13)
+                    },
+                    checked = lanSupported && bypassLan,
+                    enabled = lanSupported,
+                    onChange = viewModel::setBypassLan,
                 )
-                HorizontalDivider()
-                SwitchRow(
-                    icon = Icons.Filled.Dns,
-                    title = stringResource(R.string.settings_dns_in_tunnel),
-                    subtitle = stringResource(R.string.settings_dns_in_tunnel_summary),
-                    checked = localDns,
-                    // A custom resolver wins over the mode switch, so the switch is
-                    // shown disabled rather than pretending it still applies.
-                    enabled = !dnsEnabled,
-                    onCheckedChange = viewModel::setLocalDnsEnabled,
+                HyRowDivider()
+                HySwitchRow(
+                    title = stringResource(R.string.settings_split_routing),
+                    subtitle = stringResource(R.string.settings_split_routing_summary),
+                    checked = splitEnabled,
+                    testTag = "settings-row-split-routing",
+                    onChange = viewModel::setSplitRoutingEnabled,
                 )
-                if (localDns && privateDnsOn) {
-                    Text(
-                        text = stringResource(R.string.settings_private_dns_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 72.dp, end = 16.dp, bottom = 12.dp),
+                if (splitEnabled) {
+                    HyRowDivider()
+                    HyValueRow(
+                        title = stringResource(R.string.settings_split_list),
+                        valueText = stringResource(splitListLabelRes(splitList)),
+                        onClick = { splitListDialogOpen = true },
                     )
                 }
-                HorizontalDivider()
-                SwitchRow(
-                    icon = Icons.Filled.Dns,
-                    title = stringResource(R.string.settings_custom_dns),
-                    subtitle = stringResource(
-                        R.string.settings_custom_dns_summary,
-                        SettingsStore.DEFAULT_DNS_PRIMARY,
-                        SettingsStore.DEFAULT_DNS_SECONDARY,
-                    ),
-                    checked = dnsEnabled,
-                    onCheckedChange = viewModel::setCustomDnsEnabled,
+                HyRowDivider()
+                HyValueRow(
+                    title = stringResource(R.string.settings_mtu),
+                    valueText = "$mtu",
+                    subtitle = stringResource(R.string.settings_mtu_summary, mtu),
+                    onClick = { mtuDialogOpen = true },
                 )
-                if (dnsEnabled) {
-                    Column(Modifier.padding(horizontal = 16.dp)) {
-                        DnsServerField(
-                            value = dns1Text,
-                            onValueChange = { dns1Text = it.trim() },
-                            labelRes = R.string.settings_dns_primary,
-                            valid = dns1Valid,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        DnsServerField(
-                            value = dns2Text,
-                            onValueChange = { dns2Text = it.trim() },
-                            labelRes = R.string.settings_dns_secondary,
-                            valid = dns2Valid,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Button(
-                            onClick = {
-                                viewModel.setCustomDnsServer(dns1Text)
-                                viewModel.setCustomDnsServer2(dns2Text)
-                                viewModel.setCustomDnsEnabled(true)
-                            },
-                            enabled = dnsSavable,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(stringResource(R.string.action_save))
+                HyRowDivider()
+                AdvancedRow(
+                    title = stringResource(R.string.settings_advanced),
+                    subtitle = stringResource(R.string.settings_advanced_summary),
+                    expanded = advancedSection.isExpanded,
+                    onClick = { advancedSection = advancedSection.toggled() },
+                )
+                if (advancedSection.isExpanded) {
+                    HyRowDivider()
+                    HyValueRow(
+                        title = stringResource(R.string.settings_tcp_buffer),
+                        valueText = stringResource(R.string.settings_tcp_buffer_option, tcpBufferKb),
+                        subtitle = stringResource(R.string.settings_tcp_buffer_summary, tcpBufferKb),
+                        onClick = { tcpBufferDialogOpen = true },
+                    )
+                    HyRowDivider()
+                    HySwitchRow(
+                        title = stringResource(R.string.settings_disable_pmtud),
+                        subtitle = stringResource(R.string.settings_disable_pmtud_summary),
+                        checked = disablePmtud,
+                        onChange = viewModel::setDisablePathMtuDiscovery,
+                    )
+                    HyRowDivider()
+                    HySwitchRow(
+                        title = stringResource(R.string.settings_fake_icmp),
+                        subtitle = stringResource(R.string.settings_fake_icmp_summary),
+                        checked = fakeIcmp,
+                        onChange = viewModel::setFakeIcmp,
+                    )
+                    HyRowDivider()
+                    HySwitchRow(
+                        title = stringResource(R.string.settings_custom_dns),
+                        subtitle = stringResource(
+                            R.string.settings_custom_dns_summary,
+                            SettingsStore.DEFAULT_DNS_PRIMARY,
+                            SettingsStore.DEFAULT_DNS_SECONDARY,
+                        ),
+                        checked = dnsEnabled,
+                        onChange = viewModel::setCustomDnsEnabled,
+                    )
+                    if (dnsEnabled) {
+                        Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                            DnsServerField(
+                                value = dns1Text,
+                                onValueChange = { dns1Text = it.trim() },
+                                labelRes = R.string.settings_dns_primary,
+                                valid = dns1Valid,
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            DnsServerField(
+                                value = dns2Text,
+                                onValueChange = { dns2Text = it.trim() },
+                                labelRes = R.string.settings_dns_secondary,
+                                valid = dns2Valid,
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Button(
+                                onClick = {
+                                    viewModel.setCustomDnsServer(dns1Text)
+                                    viewModel.setCustomDnsServer2(dns2Text)
+                                    viewModel.setCustomDnsEnabled(true)
+                                },
+                                enabled = dnsSavable,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(stringResource(R.string.action_save), fontSize = 13.sp)
+                            }
+                            Spacer(Modifier.height(10.dp))
                         }
-                        Spacer(Modifier.height(8.dp))
+                        HyRowDivider()
                     }
+                    HySwitchRow(
+                        title = stringResource(R.string.settings_auto_test_latency),
+                        subtitle = stringResource(R.string.settings_auto_test_latency_summary),
+                        checked = autoTestLatency,
+                        onChange = viewModel::setAutoTestLatency,
+                    )
                 }
-                HorizontalDivider()
-                SwitchRow(
-                    icon = Icons.Filled.Timer,
-                    title = stringResource(R.string.settings_auto_test_latency),
-                    subtitle = stringResource(R.string.settings_auto_test_latency_summary),
-                    checked = autoTestLatency,
-                    onCheckedChange = viewModel::setAutoTestLatency,
-                )
-                HorizontalDivider()
             }
-            SectionHeader(stringResource(R.string.settings_section_diagnostics))
-            ClickRow(
-                icon = Icons.Filled.NetworkCheck,
-                title = stringResource(R.string.settings_test_tunnel),
-                subtitle = stringResource(R.string.settings_test_tunnel_summary),
-                onClick = { tunnelTestOpen = true },
-            )
-            HorizontalDivider()
-            ClickRow(
-                icon = Icons.Filled.BugReport,
-                title = stringResource(R.string.settings_export_logs),
-                subtitle = stringResource(R.string.settings_export_logs_summary),
-                onClick = {
-                    try {
-                        exportLauncher.launch(DiagnosticsExporter.suggestedFileName())
-                    } catch (_: Exception) {
-                        // No document provider on this build: tell the user instead
-                        // of letting ActivityNotFoundException kill the app.
-                        Toast.makeText(context, R.string.export_failed, Toast.LENGTH_LONG).show()
-                    }
-                },
-            )
-            HorizontalDivider()
-            SectionHeader(stringResource(R.string.settings_section_about))
-            ClickRow(
-                icon = Icons.Filled.Info,
-                title = stringResource(R.string.about_title),
-                subtitle = stringResource(R.string.about_summary),
-                onClick = onOpenAbout,
-            )
-            HorizontalDivider()
-            ClickRow(
-                icon = Icons.Filled.Description,
-                title = stringResource(R.string.settings_licenses),
-                subtitle = stringResource(R.string.settings_licenses_summary),
-                onClick = onOpenLicenses,
-            )
-            HorizontalDivider()
-        }
+
+            HySectionHeader(stringResource(R.string.settings_section_diagnostics))
+            HyGroup {
+                HyNavRow(
+                    title = stringResource(R.string.settings_test_tunnel),
+                    subtitle = stringResource(R.string.settings_test_tunnel_summary),
+                    onClick = { tunnelTestOpen = true },
+                )
+                HyRowDivider()
+                HyNavRow(
+                    title = stringResource(R.string.settings_export_logs),
+                    subtitle = stringResource(R.string.settings_export_logs_summary),
+                    onClick = {
+                        try {
+                            exportLauncher.launch(DiagnosticsExporter.suggestedFileName())
+                        } catch (_: Exception) {
+                            // No document provider on this build: tell the user instead
+                            // of letting ActivityNotFoundException kill the app.
+                            Toast.makeText(context, R.string.export_failed, Toast.LENGTH_LONG).show()
+                        }
+                    },
+                )
+            }
+
+            HySectionHeader(stringResource(R.string.settings_section_about))
+            HyGroup {
+                HyNavRow(
+                    title = stringResource(R.string.about_title),
+                    subtitle = stringResource(R.string.about_summary),
+                    onClick = onOpenAbout,
+                )
+                HyRowDivider()
+                HyNavRow(
+                    title = stringResource(R.string.settings_licenses),
+                    subtitle = stringResource(R.string.settings_licenses_summary),
+                    onClick = onOpenLicenses,
+                )
+            }
+            Spacer(Modifier.height(24.dp))
+      }
+    }
     }
 
     if (tunnelTestOpen) {
         TunnelTestDialog(
             connected = active,
             onDismiss = { tunnelTestOpen = false },
+        )
+    }
+
+    if (splitListDialogOpen) {
+        AlertDialog(
+            onDismissRequest = { splitListDialogOpen = false },
+            title = { Text(stringResource(R.string.settings_split_list)) },
+            text = {
+                Column {
+                    SplitRouting.LISTS.forEach { id ->
+                        Text(
+                            text = stringResource(splitListLabelRes(id)),
+                            fontSize = 14.sp,
+                            color = if (id == splitList) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    viewModel.setSplitList(id)
+                                    splitListDialogOpen = false
+                                }
+                                .padding(vertical = 12.dp),
+                        )
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { splitListDialogOpen = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
         )
     }
 
@@ -441,7 +422,7 @@ fun SettingsScreen(
                     SettingsStore.TCP_BUFFER_CHOICES_KB.forEach { kb ->
                         Text(
                             text = stringResource(R.string.settings_tcp_buffer_option, kb),
-                            style = MaterialTheme.typography.bodyLarge,
+                            fontSize = 14.sp,
                             color = if (kb == tcpBufferKb) {
                                 MaterialTheme.colorScheme.primary
                             } else {
@@ -478,7 +459,7 @@ fun SettingsScreen(
                 OutlinedTextField(
                     value = mtuText,
                     onValueChange = { mtuText = it.filter(Char::isDigit).take(4) },
-                    label = { Text(stringResource(R.string.settings_mtu)) },
+                    label = { Text(stringResource(R.string.settings_mtu), fontSize = 13.sp) },
                     singleLine = true,
                     isError = !mtuValid,
                     supportingText = { Text(stringResource(R.string.settings_mtu_hint)) },
@@ -506,44 +487,26 @@ fun SettingsScreen(
 }
 
 @Composable
-internal fun SectionHeader(title: String) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
-    )
-}
-
-/** Header of a group that starts collapsed; tapping it is the only way in. */
-@Composable
-internal fun ExpandableSectionHeader(
+private fun AdvancedRow(
     title: String,
     subtitle: String,
     expanded: Boolean,
-    /** Set where an instrumentation test has to find this row without its text. */
-    testTag: String? = null,
     onClick: () -> Unit,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 72.dp)
-            .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
+            .testTag("settings-row-advanced")
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Text(title, fontSize = 14.sp, lineHeight = 20.sp)
+            Text(subtitle, fontSize = 11.5.sp, lineHeight = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Icon(
-            imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+            if (expanded) HyIcons.ChevronUp else HyIcons.ChevronDown,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -600,12 +563,13 @@ private fun TunnelTestDialog(connected: Boolean, onDismiss: () -> Unit) {
                         ) {
                             Text(
                                 text = stringResource(stepLabel(step)),
-                                style = MaterialTheme.typography.bodyMedium,
+                                fontSize = 13.sp,
                                 modifier = Modifier.weight(1f),
                             )
                             Text(
                                 text = result.value,
-                                style = MaterialTheme.typography.bodyMedium,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
                                 color = if (result.ok) {
                                     MaterialTheme.colorScheme.onSurface
                                 } else {
@@ -617,7 +581,7 @@ private fun TunnelTestDialog(connected: Boolean, onDismiss: () -> Unit) {
                         if (!result.ok && detail != null) {
                             Text(
                                 text = detail,
-                                style = MaterialTheme.typography.bodySmall,
+                                fontSize = 11.5.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
@@ -661,7 +625,7 @@ private fun DnsServerField(
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        label = { Text(stringResource(labelRes)) },
+        label = { Text(stringResource(labelRes), fontSize = 13.sp) },
         singleLine = true,
         isError = !valid,
         supportingText = {
@@ -672,91 +636,11 @@ private fun DnsServerField(
     )
 }
 
-@Composable
-private fun SwitchRow(
-    icon: ImageVector,
-    title: String,
-    subtitle: String?,
-    checked: Boolean,
-    enabled: Boolean = true,
-    /** Set where an instrumentation test has to find the switch without its text. */
-    testTag: String? = null,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 72.dp)
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-            .alpha(if (enabled) 1f else 0.38f),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Column(
-            Modifier
-                .weight(1f)
-                .padding(start = 16.dp),
-        ) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            if (subtitle != null) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            enabled = enabled,
-            // The switch itself carries the tag: tapping the row's text does
-            // nothing, so a test has to reach the toggleable node.
-            modifier = if (testTag != null) Modifier.testTag(testTag) else Modifier,
-        )
-    }
+/** Display name of a split-routing direct list ID. */
+@StringRes
+private fun splitListLabelRes(id: String): Int = when (id) {
+    "china" -> R.string.split_list_china
+    "iran" -> R.string.split_list_iran
+    "russia" -> R.string.split_list_russia
+    else -> R.string.split_list_none
 }
-
-@Composable
-private fun ClickRow(
-    icon: ImageVector,
-    title: String,
-    subtitle: String?,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 72.dp)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Column(
-            Modifier
-                .weight(1f)
-                .padding(start = 16.dp),
-        ) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            if (subtitle != null) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        Icon(
-            imageVector = Icons.Filled.ChevronRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-/** `Settings.Global`, hidden from the SDK but readable by name. */
-private const val PRIVATE_DNS_MODE = "private_dns_mode"
-
-/** The value of [PRIVATE_DNS_MODE] when private DNS is disabled. */
-private const val PRIVATE_DNS_OFF = "off"

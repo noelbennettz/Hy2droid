@@ -82,17 +82,14 @@
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>
-    <string name="settings_dynamic_color">Dynamic color (Material You)</string>
     <string name="settings_show_address">Show server address</string>
     <string name="settings_show_address_summary">Show host and port on the profile cards</string>
     <string name="settings_show_traffic">Live traffic</string>
     <string name="settings_show_traffic_summary">Show throughput on the status card and in the notification</string>
     <string name="settings_fake_icmp">Answer ping locally</string>
     <string name="settings_fake_icmp_summary">Hysteria carries TCP and UDP only, so ICMP cannot pass. On, the tunnel answers ping itself: apps and games that check connectivity stay happy, but ping no longer tells you anything about the path.</string>
-    <string name="settings_private_dns_hint">System Private DNS is on: names are resolved outside the tunnel, so this switch has no effect.</string>
-    <string name="settings_dns_in_tunnel">Answer DNS in the tunnel</string>
-    <string name="settings_dns_in_tunnel_summary">The tunnel answers names itself and forwards the name, so the server resolves it: no DNS round trip. Needs a working resolver on the server. Ignored while a custom DNS server is set.</string>
     <string name="settings_custom_dns">Custom DNS server</string>
+    <string name="settings_dynamic_color">Dynamic color (Material You)</string>
     <string name="settings_section_appearance">Appearance</string>
     <string name="settings_section_network">Network</string>
     <string name="split_tunnel_summary">Choose apps to bypass the VPN</string>
@@ -196,4 +193,17 @@
     <string name="licenses_native_note">The same texts are in NOTICE in the source repository. Nothing on this screen is loaded from the network.</string>
     <string name="settings_advanced">Advanced</string>
     <string name="settings_advanced_summary">Buffers, path MTU, DNS and other settings that rarely need changing</string>
+    <string name="error_router_config">Could not write the split-routing config.</string>
+    <string name="error_router_start">Failed to start the split-routing module.</string>
+    <string name="error_router_exited">The split-routing module stopped unexpectedly (code %1$d).</string>
+    <string name="settings_split_routing">Split routing</string>
+    <string name="settings_split_routing_summary">Send listed domains and IP ranges direct; everything else goes through Hysteria</string>
+    <string name="settings_split_list">Direct list</string>
+    <string name="split_list_none">None (proxy everything)</string>
+    <string name="split_list_china">China mainland</string>
+    <string name="split_list_iran">Iran</string>
+    <string name="split_list_russia">Russia</string>
+    <string name="private_dns_split_title">Private DNS is active</string>
+    <string name="private_dns_split_message">System Private DNS sends queries over DoT, so split routing cannot see domain names. Only IP rules and the final route apply; domain rules stay inactive. Continue only if that is what you want.</string>
+    <string name="private_dns_split_continue">Continue</string>
 </resources>

@@ -67,10 +67,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val customDnsServer2: StateFlow<String> = settings.customDnsServer2
         .stateIn(viewModelScope, SharingStarted.Eagerly, "")
 
-    val localDnsEnabled: StateFlow<Boolean> = settings.localDnsEnabled
-        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
     val bypassLan: StateFlow<Boolean> = settings.bypassLan
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    val splitRoutingEnabled: StateFlow<Boolean> = settings.splitRoutingEnabled
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    val splitList: StateFlow<String> = settings.splitList
+        .stateIn(viewModelScope, SharingStarted.Eagerly, "none")
 
     val mtu: StateFlow<Int> = settings.mtu
         .stateIn(viewModelScope, SharingStarted.Eagerly, SettingsStore.DEFAULT_MTU)
@@ -199,12 +203,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { settings.setCustomDnsServer2(server) }
     }
 
-    fun setLocalDnsEnabled(enabled: Boolean) {
-        viewModelScope.launch { settings.setLocalDnsEnabled(enabled) }
-    }
-
     fun setBypassLan(enabled: Boolean) {
         viewModelScope.launch { settings.setBypassLan(enabled) }
+    }
+
+    fun setSplitRoutingEnabled(enabled: Boolean) {
+        viewModelScope.launch { settings.setSplitRoutingEnabled(enabled) }
+    }
+
+    fun setSplitList(list: String) {
+        viewModelScope.launch { settings.setSplitList(list) }
     }
 
     fun setMtu(value: Int) {

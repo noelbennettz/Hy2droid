@@ -79,17 +79,14 @@
 
     <!-- Settings -->
     <string name="settings_title">設定</string>
-    <string name="settings_dynamic_color">動態色彩（Material You）</string>
     <string name="settings_show_address">顯示伺服器位址</string>
     <string name="settings_show_address_summary">在節點卡片上顯示主機與連接埠</string>
     <string name="settings_show_traffic">即時流量</string>
     <string name="settings_show_traffic_summary">在狀態卡片與通知中顯示傳輸速率</string>
     <string name="settings_fake_icmp">本機回應 ping</string>
     <string name="settings_fake_icmp_summary">Hysteria 只承載 TCP 與 UDP，ICMP 無法通過。開啟後隧道自行回應 ping：靠 ping 判斷連線的應用與遊戲不會誤判，但 ping 從此不能用來診斷鏈路。</string>
-    <string name="settings_private_dns_hint">系統的 Private DNS 已開啟：網域在隧道外解析，此開關不生效。</string>
-    <string name="settings_dns_in_tunnel">在隧道內應答 DNS</string>
-    <string name="settings_dns_in_tunnel_summary">隧道自行應答網域並轉送網域，由伺服器解析：沒有 DNS 往返。需要伺服器端 DNS 可用；設定自訂 DNS 時不生效。</string>
     <string name="settings_custom_dns">自訂 DNS 伺服器</string>
+    <string name="settings_dynamic_color">動態色彩（Material You）</string>
     <string name="settings_section_appearance">外觀</string>
     <string name="settings_section_network">網路</string>
     <string name="split_tunnel_summary">選擇要繞過 VPN 的應用程式</string>
@@ -190,4 +187,17 @@
     <string name="licenses_native_note">同樣的條文也在原始碼倉庫的 NOTICE 裡。這個畫面不會從網路載入任何東西。</string>
     <string name="settings_advanced">進階</string>
     <string name="settings_advanced_summary">緩衝區、路徑 MTU、DNS 等平常很少需要改動的設定</string>
+    <string name="error_router_config">無法寫入分流設定檔。</string>
+    <string name="error_router_start">分流模組啟動失敗。</string>
+    <string name="error_router_exited">分流模組意外停止（代碼 %1$d）。</string>
+    <string name="settings_split_routing">分流路由</string>
+    <string name="settings_split_routing_summary">清單內的網域與 IP 範圍直連，其餘走 Hysteria</string>
+    <string name="settings_split_list">直連清單</string>
+    <string name="split_list_none">無（全部走代理）</string>
+    <string name="split_list_china">中國大陸</string>
+    <string name="split_list_iran">伊朗</string>
+    <string name="split_list_russia">俄羅斯</string>
+    <string name="private_dns_split_title">隱私 DNS 已啟用</string>
+    <string name="private_dns_split_message">系統隱私 DNS 以 DoT 傳送查詢，分流模組看不到網域名稱，只會套用 IP 規則與最終路由，網域規則不會生效。清楚用途再點繼續。</string>
+    <string name="private_dns_split_continue">繼續</string>
 </resources>

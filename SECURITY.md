@@ -43,13 +43,15 @@ someone is available, and fixes ship when they are ready.
 - The app itself: profiles, the profile editor, share-link and QR import
   (`hysteria2://` parsing), the profile store and the settings store.
 - The `VpnService` and the TUN handling: routing, split tunnelling, the
-  blocked-port rules, DNS handling, and the handover between networks.
+  blocked-port rules, DNS handling, split routing (`libhy2router.so`: its loopback
+  SOCKS5 listener, DNS interception and direct/proxy rules), and the handover
+  between networks.
 - Certificate policy handling, in particular whether `insecure=1` /
   *Allow insecure certificate* can be set, kept or applied in a way the user did
   not choose, or can leak into a profile that did not ask for it.
-- Where secrets end up: the YAML handed to the core, the diagnostics export, the
-  notification, the logs, `FLAG_SECURE` on the screens that show secrets, and the
-  clipboard marking.
+- Where secrets end up: the YAML handed to the core, the router JSON config,
+  the diagnostics export, the notification, the logs, `FLAG_SECURE` on the
+  screens that show secrets, and the clipboard marking.
 - The build and release chain: the signing configuration and the published
   artefacts, including the checksums and certificate fingerprint documented in
   the README, and anything that would let a third party publish an update that

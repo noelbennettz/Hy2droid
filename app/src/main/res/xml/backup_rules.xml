@@ -10,5 +10,7 @@
     <exclude domain="file" path="hysteria.yaml.tmp" />
     <exclude domain="file" path="tun2socks.yaml" />
     <exclude domain="file" path="tun2socks.yaml.tmp" />
+    <exclude domain="file" path="router-config.json" />
+    <exclude domain="file" path="router-config.json.tmp" />
     <exclude domain="file" path="logs/" />
 </full-backup-content>
