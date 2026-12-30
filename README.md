@@ -124,7 +124,10 @@ echo "sdk.dir=$ANDROID_HOME" > local.properties  # gitignored
 ./gradlew assembleDebug                          # app/build/outputs/apk/debug/
 ```
 
-Other useful commands are `./gradlew testDebugUnitTest`, `./gradlew lintDebug`
+To refresh the embedded split-routing lists from upstream and rebuild the router
+first, add `-PupdateSplitLists` to the Gradle command (needs Go, an NDK and
+network; ordinary builds use the committed list binaries). Other useful
+commands are `./gradlew testDebugUnitTest`, `./gradlew lintDebug`
 (errors fail the build), `./gradlew connectedDebugAndroidTest` (instrumentation
 tests; needs a device or emulator on API 30+), `./gradlew assembleRelease` (signed
 when a keystore is present), and `scripts/check-style.sh` (`--fix` rewrites the

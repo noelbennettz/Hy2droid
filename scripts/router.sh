@@ -2,7 +2,7 @@
 #
 # Manage the split-routing router (`app/src/main/jniLibs/*/libhy2router.so`).
 #
-#   scripts/router.sh build [abi]     cross-compile all four ABIs (or one)
+#   scripts/router.sh build [abi]     cross-compile all four ABIs (or one) from the current router/lists
 #   scripts/router.sh verify          check the committed binaries and their manifest
 #   scripts/router.sh sha256          print the manifest for the current binaries
 #   scripts/router.sh info            sizes and LOAD alignment of each binary
@@ -32,9 +32,19 @@ die() { echo "router: $*" >&2; exit 1; }
 
 ndk_root() {
   local ndk="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
-  [ -n "$ndk" ] || die "ANDROID_NDK_HOME is not set (needed for the x86_64 external link)"
-  [ -d "$ndk" ] || die "NDK directory not found: $ndk"
-  printf '%s\n' "$ndk"
+  if [ -n "$ndk" ]; then
+    [ -d "$ndk" ] || die "NDK directory not found: $ndk"
+    printf '%s\n' "$ndk"
+    return
+  fi
+  local sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}"
+  for candidate in "$ROOT"/../../tools/android-ndk-* "$sdk"/ndk/* "$HOME"/Android/Sdk/ndk/*; do
+    if [ -d "$candidate" ] && find "$candidate/toolchains/llvm/prebuilt" -path '*/bin/x86_64-linux-android30-clang' 2>/dev/null | grep -q .; then
+      printf '%s\n' "$candidate"
+      return
+    fi
+  done
+  die "no NDK found (set ANDROID_NDK_HOME; needed for the x86_64 external link)"
 }
 
 build_one() {

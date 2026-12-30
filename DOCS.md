@@ -567,7 +567,7 @@ binary with `-c <config>`; if a release changes the YAML schema,
 | `scripts/repin-core.sh [tag\|latest]` | Move the core pin to an upstream release and update every file that repeats the version; `repin-core.yml` runs it and opens a pull request |
 | `scripts/tun2socks.sh` | Rebuild, verify or inspect `libtun2socks.so` (see below) |
 | `scripts/router.sh` | Rebuild, verify or inspect `libhy2router.so` (see below) |
-| `scripts/gen-split-lists.py` | Regenerate `router/lists/` (RIR stats + v2fly domain lists) |
+| `scripts/gen-split-lists.py` | Regenerate `router/lists/` (RIR stats + v2fly domain lists); `./gradlew assembleDebug -PupdateSplitLists` (or `HY2_UPDATE_SPLIT_LISTS=1`) runs it, rebuilds `libhy2router.so` and refreshes `native/router/SHA256SUMS` before the app build, while default builds use the committed pinned lists offline |
 | `scripts/check-style.sh` | Enforce the `.editorconfig` rules; `--fix` rewrites the mechanical ones |
 | `scripts/check-locales.sh` | Fail when the `values-*/strings.xml` key sets differ from `values/strings.xml` (missing, extra, duplicate, or a changed element type) |
 | `scripts/check-docs.sh` | Fail when a Markdown link, a script, a workflow or the DOCS contents list disagrees with the repository |
@@ -600,7 +600,7 @@ directory.
 
 | Command | Description |
 | --- | --- |
-| `scripts/router.sh build [abi]` | Cross-compile `router/` into `app/src/main/jniLibs/<abi>/libhy2router.so` (needs Go and, for `x86_64`, an NDK via `ANDROID_NDK_HOME`) |
+| `scripts/router.sh build [abi]` | Cross-compile `router/` into `app/src/main/jniLibs/<abi>/libhy2router.so` (needs Go and, for `x86_64`, an NDK found via `ANDROID_NDK_HOME`, `ANDROID_SDK_ROOT/ndk/*` or `tools/android-ndk-*`) from the current `router/lists/` |
 | `scripts/router.sh verify` | Check the four committed binaries against `native/router/SHA256SUMS` and their 16 KB LOAD alignment (run in CI) |
 | `scripts/router.sh sha256` | Print the manifest; redirect it to refresh `native/router/SHA256SUMS` |
 | `scripts/router.sh info` | Sizes and LOAD alignment of the four binaries |

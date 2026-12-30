@@ -156,6 +156,26 @@ tasks.register('fetchCore', Exec) {
 
 tasks.named('preBuild').configure { dependsOn 'fetchCore' }
 
+// Split-routing list refresh is opt-in so ordinary and CI builds stay offline
+// and use the committed, hash-pinned router binaries. Pass
+// -PupdateSplitLists (or HY2_UPDATE_SPLIT_LISTS=1) to regenerate the domain/IP
+// lists from their upstreams and rebuild libhy2router.so before the app build.
+def updateSplitListsRequested = (
+        project.findProperty('updateSplitLists')
+                ?: System.getenv('HY2_UPDATE_SPLIT_LISTS')
+        )?.toString()?.lowercase() in ['1', 'true', 'yes']
+if (updateSplitListsRequested) {
+    def updateSplitLists = tasks.register('updateSplitLists', Exec) {
+        group = 'build setup'
+        description = 'Regenerate split lists, rebuild libhy2router.so and refresh SHA256SUMS'
+        workingDir rootProject.projectDir
+        commandLine 'bash', '-c',
+                'python3 scripts/gen-split-lists.py && bash scripts/router.sh build && ' +
+                'bash scripts/router.sh sha256 > native/router/SHA256SUMS && bash scripts/router.sh verify'
+    }
+    tasks.named('preBuild').configure { dependsOn updateSplitLists }
+}
+
 // Licensee's report is JSON produced on the build machine; the app reads a
 // tab-separated copy so parsing at runtime needs no JSON library.
 def licenseeReport = layout.buildDirectory.file('reports/licensee/androidRelease/artifacts.json')
