@@ -1,14 +1,13 @@
 # Contributing to Hy2droid
 
-Thanks for looking. This file covers the development environment, the sign-off
-rule every commit has to follow, and what a change is expected to include. The
-short version: build it locally, run the same checks CI runs, sign off your
-commits, and keep the app free of Play Services, analytics, crash reporting and
-ads.
+This file covers the development environment, the sign-off rule every commit has
+to follow, and what a change is expected to include. Build locally, run the same
+checks as CI, sign off commits, and keep the app free of Play Services, analytics,
+crash reporting and ads.
 
 ## Development environment
 
-- JDK 17 — Gradle refuses to start without it.
+- JDK 17; Gradle requires it.
 - Android SDK platform 37 (`compileSdk 37`, `targetSdk 37`); `apksigner` from
   build-tools is needed only if you touch the release scripts.
 - No NDK: `libtun2socks.so` and `libhy2router.so` are committed and the Hysteria
@@ -43,8 +42,8 @@ whitespace, missing or doubled final newline); import order and line width it
 only reports. Also run `./gradlew licenseeRelease` if you add or bump a
 dependency, and `./gradlew assembleRelease` if you touch R8 or the JNI bindings.
 If a change touches a screen or anything that needs an Android runtime, run
-`./gradlew connectedDebugAndroidTest` with a device or emulator attached (API 30+)
-— CI runs it on every pull request, but a failure there costs a round trip.
+`./gradlew connectedDebugAndroidTest` with a device or emulator attached (API 30+).
+CI runs it on every pull request.
 Bumping the app version is not a Gradle change: `scripts/version.sh` derives it
 from the git tag (see DOCS > Release procedure). `scripts/check-version-consistency.sh`
 fails a pull request whose documentation pins the tree to one release, links a
@@ -63,9 +62,9 @@ against that repository, not this one.
 Every commit in a pull request must carry a `Signed-off-by:` line, which is how
 the [Developer Certificate of Origin 1.1](https://developercertificate.org/)
 is asserted: you wrote the change, or you have the right to submit it under the
-project's licence (AGPL-3.0). The full text is short and worth reading;
-<https://github.com/apps/dco> documents the same rule, but no GitHub App is
-involved here — `.github/workflows/dco.yml` checks it on every pull request.
+project's licence (AGPL-3.0). The full text is at <https://developercertificate.org/>;
+`.github/workflows/dco.yml` checks it on every pull request. No GitHub App is
+involved.
 
 Add the line with `git commit -s`, which appends it using your git identity:
 
@@ -89,7 +88,7 @@ run names the commit that is missing it.
 ## What this project will not accept
 
 - Google Play Services, Firebase, any analytics or crash-reporting SDK, ad SDKs,
-  or other proprietary dependencies. The app promises none of those.
+  or other proprietary dependencies. The app uses none of those.
 - Telemetry, "phone home" update checks, or anything that sends data anywhere
   except the user's own server.
 - A change that weakens the certificate policy by default, or that stores a
@@ -99,5 +98,5 @@ run names the commit that is missing it.
 
 ## Reporting a vulnerability
 
-Not here: see [SECURITY.md](SECURITY.md). Do not put technical detail about a
-vulnerability in an issue or a pull request.
+Do not report vulnerabilities here; see [SECURITY.md](SECURITY.md). Do not put
+technical detail about a vulnerability in an issue or a pull request.

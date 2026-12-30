@@ -40,35 +40,33 @@ The app exposes this in Settings → Blocked traffic.
 `Hysteria2VpnService` declares (`startTun2socks`, `stopTun2socks`,
 `getTun2socksStats`) and drops the unused `isRunning` binding.
 
-## Mapped DNS (`mapdns`) is no longer used
+## DNS handling
 
-The pinned upstream still supports answering DNS locally when the YAML has a
-top-level `mapdns` block, converting a mapped address back to a **name** before
-dialling (`ATYP_DOMAIN` on both the TCP and UDP session path). The app no longer
-enables it: `Tun2socksConfig` emits no `mapdns` block, and names are forwarded
-to the real resolvers pushed into the TUN. Domain-aware split routing is handled
-by the router module in [`native/router/`](../router/README.md), not here.
+The pinned upstream supports answering DNS locally when the YAML has a top-level
+`mapdns` block, converting a mapped address back to a **name** before dialling
+(`ATYP_DOMAIN` on both the TCP and UDP session path). The app does not enable
+this block: `Tun2socksConfig` emits no `mapdns` block, and names are forwarded to
+the real resolvers pushed into the TUN. Domain-aware split routing is handled by
+the router module in [`native/router/`](../router/README.md).
 
-Port 53 is still carved out of `misc.block-tcp` / `misc.block-udp` by
-`BlockRule.kt`: forwarding DNS through the tunnel needs the resolver port open
-on both protocols, and a rule like `1-1024` must not silently kill DNS.
+`BlockRule.kt` excludes port 53 from `misc.block-tcp` and `misc.block-udp`: DNS
+forwarding through the tunnel requires the resolver port on both protocols, and a
+rule such as `1-1024` must not block DNS.
 
 ## 16 KB page size
 
 `libtun2socks.so` is linked with `-Wl,-z,max-page-size=16384` on **all four**
 ABIs, including the two 32-bit ones, and `scripts/tun2socks.sh verify` fails when
-any LOAD segment is aligned below that. 32-bit *devices* only ever run 4 KB
-kernels, so the flag costs nothing there; it just means a rebuild cannot
-silently produce a library that the 64-bit 16 KB-page devices refuse to load.
-Android 15+ maps libraries on 16 KB kernels, so this is the check that matters.
+any LOAD segment is aligned below that. 32-bit devices run 4 KB kernels, so the
+flag has no effect there and keeps one build rule. Android 15+ maps libraries on
+16 KB kernels, where a 4 KB-aligned library cannot load.
 
-The bundled Hysteria core is an upstream prebuilt and is different: its
-`arm64-v8a`/`x86_64` binaries are 16 KB aligned, its `armeabi-v7a`/`x86` ones
-are still 4 KB. `scripts/core.sh verify` only enforces the rule on the 64-bit
-ABIs, and `scripts/tun2socks.sh info` prints the alignment of whatever core is
-bundled so a future bump is visible.
+The bundled Hysteria core is an upstream prebuilt: its `arm64-v8a`/`x86_64`
+binaries are 16 KB aligned and its `armeabi-v7a`/`x86` ones are 4 KB.
+`scripts/core.sh verify` enforces the rule on the 64-bit ABIs, and
+`scripts/tun2socks.sh info` prints the alignment of the bundled core.
 
-## Which binary is this? The SHA-256 manifest
+## SHA-256 manifest
 
 `native/tun2socks/SHA256SUMS` pins the four committed libraries:
 
@@ -114,9 +112,8 @@ What is still not reproducible, and cannot be checked by CI:
   re-signs it afterwards, which is what keeps the hash stable. Do not run
   `llvm-strip` on these files.
 - **The manifest is a pin, not a proof.** CI compares the committed files with the
-  checked-in hashes, so a change is always visible and reviewable, but only
-  `native.yml` (or a local run) rebuilds and can show that the hash is reachable
-  from the pinned sources.
+  checked-in hashes, so any change is visible in review. Only `native.yml` or a
+  local rebuild shows that the hash is reproducible from the pinned sources.
 
 To reproduce and compare:
 

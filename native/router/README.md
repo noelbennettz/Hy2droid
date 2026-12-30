@@ -29,12 +29,11 @@ the selected list ID and the final route.
 DNS interception works because the app pushes real resolvers into the TUN:
 queries arrive as ordinary UDP/TCP port 53 flows on the SOCKS5 association. The
 router resolves listed direct domains through the underlying network's resolver
-(local CDN answers) and everything else UDP-through-the-core first (TCP via the
-core and direct fallbacks), caches answers by TTL, and keeps a bounded IP→domain table so a later
-TCP/UDP connection to a resolved address can still match domain rules. Apps
-using system Private DNS (DoT) bypass port 53; the app asks the user to confirm
-that trade-off before connecting, and in that mode only IP rules and the final
-route apply.
+and all other names through the core (UDP first, with TCP and direct fallbacks).
+It caches answers by TTL and keeps a bounded IP→domain table so a later TCP/UDP
+connection to a resolved address can still match domain rules. Apps using system
+Private DNS (DoT) bypass port 53; the app asks for confirmation before connecting,
+and in that mode only IP rules and the final route apply.
 
 ## Direct lists
 
@@ -88,6 +87,6 @@ scripts/router.sh sha256 > native/router/SHA256SUMS
 scripts/router.sh verify
 ```
 
-The Go tests (`cd router && go test ./...`) cover rules, DNS parsing/caching,
-TCP/UDP direct and proxy flows, DNS interception and auth with an in-process
-fake core and fake DNS servers.
+The Go tests (`cd router && go test ./...`) cover rules, DNS parsing and
+caching, TCP/UDP direct and proxy flows, DNS interception and authentication,
+using an in-process test core and DNS servers.

@@ -1,13 +1,12 @@
 # Publishing to Google Play
 
-CI builds and signs the bundle; a human does everything that touches the Play
-Console. **No workflow calls the Play Developer API, uploads anything to a track,
-or creates a release.** If this file and the Console disagree, the Console is
-right — update this file.
+CI builds and signs the bundle; Play Console changes are manual. **No workflow
+calls the Play Developer API, uploads to a track, or creates a release.** If this
+file and the Console disagree, the Console is authoritative; update this file.
 
-No submission has been made yet: there is no Play listing, so the answers below
-are what the code and manifest actually do, written down so the forms can be
-filled in without guessing.
+No submission has been made yet and there is no Play listing. The answers below
+describe what the code and manifest do, so the forms can be completed from this
+file.
 
 ## What CI produces
 
@@ -43,10 +42,10 @@ means a new package name. Keep a copy off the build machine.
 2. **Store listing**: title (≤30 chars), short description (≤80), full
    description (≤4000), app icon 512×512 PNG, feature graphic 1024×500, at least
    two phone screenshots. The screenshots in `screenshots/` are unmodified
-   captures of the app. The icon is vector-only — the adaptive icon is
-   `app/src/main/res/mipmap-anydpi/ic_launcher.xml`, drawn from
-   `drawable/ic_launcher_art.xml` over `@color/ic_launcher_background` — so
-   export a 512×512 PNG from it for the listing; Play does not accept a vector.
+   captures of the app. The icon is vector-only (`app/src/main/res/mipmap-anydpi/ic_launcher.xml`,
+   drawn from `drawable/ic_launcher_art.xml` over
+   `@color/ic_launcher_background`), so export a 512×512 PNG for the listing; Play
+   does not accept a vector.
 3. **Privacy policy URL** — mandatory, a public page. It has to say what this app
    does with data, and the truthful answer is short:
    - profiles, settings and logs live only in the app's private storage;
@@ -84,7 +83,7 @@ means a new package name. Keep a copy off the build machine.
    first is structural; do not write "anonymous" in the description.
 7. **Content rating**, **target audience**, **ads** ("no ads"), **news app**
    ("no"), **government app** ("no"), **financial features** ("none"), **health**
-   ("none") — the honest answers for a network tool.
+   ("none").
 8. **App access** — the app has no login, but a reviewer needs a server to see it
    connect. In *App access* give the steps ("paste a `hysteria2://` link or scan
    the attached QR code; the sample server is …") and a link that works during

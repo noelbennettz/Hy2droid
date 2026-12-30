@@ -49,7 +49,7 @@ supply yourself.
 Take an APK from the
 [Releases](https://github.com/noelbennettz/Hy2droid/releases) page, or build it
 yourself (see below). A release provides these files:
-`app-arm64-v8a-release.apk` fits nearly every phone, and
+`app-arm64-v8a-release.apk` is the 64-bit ARM build, and
 `app-universal-release.apk` runs on any ABI; `app-armeabi-v7a-release.apk`,
 `app-x86-release.apk` and `app-x86_64-release.apk` are the remaining splits. If
 you are not sure which ABI your device uses, `adb shell getprop ro.product.cpu.abi`
@@ -96,9 +96,7 @@ reported as missing. `apksigner` comes with the SDK build-tools
 af9c2fa9acffcd5af4d0a2d7924ec45185118adf37eeeba38e4dda547dd4bf9b
 ```
 
-Every APK on the Releases page carries this key (`af:9c:2f:…` with colons). On the
-phone, an app such as AppVerifier shows the same digest for an installed APK, which
-covers a file that came from somewhere other than Releases.
+Every APK on the Releases page carries this key (`af:9c:2f:…` with colons).
 
 Every release is also attested by the workflow that built it, so the file can be
 tied to a commit without trusting the release page:
@@ -124,10 +122,10 @@ echo "sdk.dir=$ANDROID_HOME" > local.properties  # gitignored
 ./gradlew assembleDebug                          # app/build/outputs/apk/debug/
 ```
 
-To refresh the embedded split-routing lists from upstream and rebuild the router
-first, add `-PupdateSplitLists` to the Gradle command (needs Go, an NDK and
-network; ordinary builds use the committed list binaries). Other useful
-commands are `./gradlew testDebugUnitTest`, `./gradlew lintDebug`
+To regenerate the embedded split-routing lists from upstream and rebuild the
+router first, add `-PupdateSplitLists` to the Gradle command. This requires Go,
+an NDK and network access; ordinary builds use the committed list binaries. Other
+useful commands are `./gradlew testDebugUnitTest`, `./gradlew lintDebug`
 (errors fail the build), `./gradlew connectedDebugAndroidTest` (instrumentation
 tests; needs a device or emulator on API 30+), `./gradlew assembleRelease` (signed
 when a keystore is present), and `scripts/check-style.sh` (`--fix` rewrites the

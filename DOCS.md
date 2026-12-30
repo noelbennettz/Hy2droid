@@ -38,11 +38,11 @@ repository.
 ## Features in detail
 
 - Full-tunnel `VpnService` over Hysteria 2, dual-stack (IPv4 and IPv6).
-- Multiple profiles. All three ways in sit behind `+`: *Import from link* reads a
-  `hysteria2://` (or `hy2://`) link from the clipboard, *Scan QR code* opens the
-  camera scanner (CameraX and ZXing, no network), *Enter manually* opens the
-  editor. Tapping a profile while connected switches to it: the service tears the
-  old tunnel down and builds the new one. Re-importing the same account updates
+- Multiple profiles. The `+` button offers three ways to add one: *Import from
+  link* reads a `hysteria2://` (or `hy2://`) link from the clipboard, *Scan QR
+  code* opens the camera scanner (CameraX and ZXing, no network), and *Enter
+  manually* opens the editor. Tapping a profile while connected switches to it:
+  the service stops the current tunnel and starts one for the new profile. Re-importing the same account updates
   that profile in place; the same host and port with another password is a
   separate account and a new profile.
 - Share a profile as a QR code.
@@ -53,32 +53,30 @@ repository.
   and ignores loss.
 - QUIC fast open is on by default: the client accepts a new connection without
   waiting for the server to confirm the destination, which saves one round trip.
-  A bulk download does not notice; a page that opens many small connections does.
-  On a ~150 ms node, one connection went from 580 to 230 ms and time to first byte
-  from 1.27 to 0.76 s. Per upstream, the cost is that a dead destination is closed
+  Large transfers show little difference; pages that open many short connections
+  do. On a ~150 ms node, one connection went from 580 to 230 ms and time to first
+  byte from 1.27 to 0.76 s. Per upstream, the cost is that a dead destination is closed
   instead of returning an error. It does not weaken TLS. The per-profile switch
   turns it off.
 - `lazy` is always on: the client does not connect until an app asks for a
   connection, and the session then stays open with a 20 s QUIC heartbeat.
-- A failed connection says why. The status card turns the core's log line into a
-  short explanation — name does not resolve, TLS failed, password rejected,
-  nothing came back, something else answered, obfuscation mismatch — and the raw
-  line stays in logcat and in the diagnostics export. The explanation clears when
-  the core reports a successful connection, or when a handover restarts the
-  tunnel.
+- When a connection fails, the status card shows a short explanation derived from
+  the core log: name resolution failed, TLS failed, password rejected, no
+  response, unexpected response, or obfuscation mismatch. The raw line stays in
+  logcat and in the diagnostics export. The message clears after a successful
+  connection or when a network handover restarts the tunnel.
 - **Answer ping locally** (Settings → Network → Advanced, off by default): Hysteria
-  carries TCP and UDP, not ICMP, so the engine answers echo itself. Off by default
-  because a fake reply makes ping useless as a diagnostic.
+  carries TCP and UDP, not ICMP, so the engine answers echo requests itself. It is
+  off by default because a synthetic reply does not test the path.
 - DNS has two modes (`DnsMode` in
   `app/src/main/java/us/leaf3stones/hy2droid/proxy/DnsMode.kt`), set by the
   custom-DNS control under Settings → Network → Advanced.
   - **Forwarded DNS** (default): the TUN gets real resolvers, Quad9
     (`9.9.9.9`, `2620:fe::fe`) with Cloudflare (`1.1.1.1`,
     `2606:4700:4700::1111`) as the backup. Android has no "no DNS means use the
-    tunnel" mode — with an empty list it resolves through the underlying network,
-    so the queries leave over Wi-Fi and never reach the server. The old in-tunnel
-    fake-IP resolver (`hev`'s `mapdns`) has been removed; names are always
-    resolved by real resolvers, and AAAA queries work normally.
+    tunnel" mode: with an empty list Android resolves through the underlying
+    network, so queries leave outside the tunnel and do not reach the server.
+    Names are resolved by the pushed resolvers, so A and AAAA queries both work.
   - **Custom DNS server** (off by default): a primary and an optional secondary
     replace that list, and an empty list falls back to Quad9/Cloudflare.
   - Android's **Private DNS** takes precedence: queries travel over DoT (port
@@ -107,7 +105,7 @@ repository.
   emits `quic.disablePathMTUDiscovery: true`, the standard workaround for networks
   that silently drop large QUIC packets, where connections otherwise stall.
 - **Tunnel MTU** (Settings → Network, default 1500, range 1280–1500): one value for
-  the TUN interface and the tun2socks config, so the two cannot drift apart. 1500 is
+  the TUN interface and the tun2socks config. 1500 is
   the largest standard frame, and the TUN only feeds the local tunnel engine: the
   payload leaves as the core's own QUIC, which does its own path MTU discovery, so
   no outer header needs room. Lower it only on networks that stall on full-size
@@ -122,11 +120,12 @@ repository.
 - Quick Settings tile, kept in sync with the tunnel state: a tap connects the last
   selected profile (with an empty list it does nothing), a long press opens the app
   instead of Android's App info screen.
-- **Latency test** per node from the profile menu, measured by a real request
-  through a throwaway core instance; a Hysteria 2 server answers UDP only, so a TCP
-  ping would measure nothing. *Test latency on launch* (Settings → Network →
-  Advanced, off by default) measures nodes without a result and lists the fastest
-  first. It never switches the node for you, and a result expires after 24 h.
+- **Latency test** per node from the profile menu, measured by a request through
+  a temporary core instance. Hysteria 2 carries UDP and TCP over QUIC rather than
+  answering ICMP, so an ICMP ping would measure nothing. *Test latency on launch*
+  (Settings → Network → Advanced, off by default) measures nodes without a result
+  and sorts the list by latency. It does not switch the selected node, and a
+  result expires after 24 h.
 
 - **Deep link**: opening a `hysteria2://` (or `hy2://`) link adds the profile
   without the editor.
@@ -136,25 +135,24 @@ repository.
   storage permission.
 - **About** (Settings → About): app version, the core version read from the bundled
   binary, and links to the repository, the issues and the licence.
-- Always-on VPN: a system-initiated start connects normally instead of being
-  refused, and disconnecting while it is on says that Android will start the tunnel
-  again (see [FAQ](#faq)).
+- Always-on VPN: a system-initiated start connects normally. Disconnecting while
+  it is on warns that Android will start the tunnel again (see [FAQ](#faq)).
 - **Live traffic** (Settings → Appearance, off by default): throughput on the status
   card, polled once a second, and in the notification, refreshed every fifth poll.
   Off by default because on Android 14 the ongoing notification can be swiped away
   and a throughput update would bring it back at once.
 - **Dynamic color** (Material You, Settings → Appearance, on by default). Without
   it, on Android 11 or with the switch off, the theme is monochrome: black on white
-  in the light theme, white on near-black in the dark one. Every screen uses the same
-  hy2desk-style line icons. Settings and its sub-screens (edit profile, Split
-  tunneling, Blocked traffic, About, Licenses, the add menu) share one layout:
-  a back-arrow header, grouped rounded cards, uppercase section labels,
-  14/11.5sp rows and no leading row icons (cards pick `surfaceContainerLowest`
-  on light pages and `surfaceContainerHigh` on dark ones so they stay visible
-  under dynamic colour). The home screen keeps its TopAppBar and palette, with the same
-  20dp page margin, 20dp status card (26sp status, 11dp dot), 16dp profile rows
-  (16sp semibold name, 20dp menu icon) and 64dp rounded-20 action buttons with
-  28dp line icons.
+  in the light theme, white on near-black in the dark one. All screens use the
+  same line icons. Settings and its sub-screens (edit profile, Split tunneling,
+  Blocked traffic, About, Licenses, the add menu) share one layout: a back-arrow
+  header, grouped rounded cards, uppercase section labels, 14/11.5sp rows and no
+  leading row icons. Cards use `surfaceContainerLowest` on light pages and
+  `surfaceContainerHigh` on dark pages so they remain distinct from the
+  background under dynamic colour. The home screen keeps its TopAppBar and
+  palette, with 20dp page margins, a 20dp status card (26sp status, 11dp dot),
+  16dp profile rows (16sp semibold name, 20dp menu icon) and 64dp rounded-20
+  action buttons with 28dp line icons.
 - Profile cards show the name only; *Show server address* (Settings → Appearance)
   adds the address.
 - Profiles and settings are in Android Auto Backup, secrets included, so a restore
@@ -170,11 +168,9 @@ repository.
 | Diagnostics | *Test tunnel* (name lookup, connect and download through the running tunnel), *Export logs* (see [Troubleshooting](#troubleshooting-and-diagnostics)) |
 | About | App version, the bundled core version read from the binary, and links to the repository, the issues and the licence. *Open source licenses* sits next to it and is covered under [Licences and the SBOM](#licences-and-the-sbom) |
 
-The *Advanced* group starts collapsed and its open state is not stored: it survives
-a rotation and is collapsed again when the screen is reopened. Grouping the items
-this way changes no setting — each one keeps its key, its default and its effect —
-and *Appearance* and *Network* are the two groups visible without expanding
-anything.
+The *Advanced* group starts collapsed and its open state is not stored: it
+survives a rotation and is collapsed again when the screen is reopened.
+*Appearance* and *Network* are the groups visible without expanding anything.
 
 Everything here is stored in the app's private DataStore and survives a restart; the
 app sends none of it anywhere (see [Security notes](#security-notes) for what a
@@ -193,7 +189,7 @@ device backup does with it). The order above is the order on screen.
 - **Obfuscation password (optional)** — Salamander password; blank disables obfs.
   Salamander is the only obfs type the app writes, so a share link that asks for
   another type (`obfs=gecko`), certificate pinning (`pinSHA256`) or ECH is
-  rejected on import instead of being connected without the part it promised.
+  rejected on import rather than connected without those fields.
 - **Brutal congestion control** — the switch above the two rate fields. Off keeps
   BBR, which adapts to whatever the path is doing; on, the core paces at exactly
   **Upload Mbps** / **Download Mbps** and ignores loss, so use about 80 percent of
@@ -210,8 +206,8 @@ device backup does with it). The order above is the order on screen.
 
 Hysteria 2 carries UDP inside its own QUIC connection and does not accelerate it,
 so QUIC inside the tunnel is QUIC over QUIC, which is much slower than TCP on a
-lossy network. That is a limit of the protocol, not of this app. Refusing those
-flows makes browsers and apps fall back to TCP/TLS, which the core handles well.
+lossy network. This is a protocol limit. Blocking the flow makes browsers and
+apps fall back to TCP/TLS.
 
 `Settings → Blocked traffic` keeps a list of `protocol + port` rules (a single port
 or an inclusive range, `TCP`, `UDP` or both). **QUIC (UDP 443) is the whole list on
@@ -230,10 +226,10 @@ A TCP rule adds a `block-tcp` line, for example `block-tcp: '25,465'` for two
 single ports; ports and ranges are comma separated and sorted by start port.
 
 The patched tunnel applies them before any session is created: a blocked TCP port
-is answered with a reset (so the client fails over immediately) and a blocked UDP
-port is dropped. No part of a blocked flow reaches the core; the check is a bit
-lookup on the destination port in the accept and receive hooks, not a filter list.
-Changes apply on the next connection. With no rules the `misc` section carries no
+is answered with a reset, so the client can fall back immediately, and a blocked
+UDP port is dropped. A blocked flow never reaches the core. The check is a lookup
+on the destination port in the accept and receive hooks. Changes apply on the next
+connection. With no rules the `misc` section carries no
 `block-*` line. Port 53 is always left out on both TCP and UDP: DNS travels through
 the tunnel to the pushed resolvers, so a rule that covers 53 is split around it and
 blocking `1-1024` still blocks everything except 53. A single-port rule for 53
@@ -255,8 +251,8 @@ produces no `block-*` entry at all.
   name or a single-label host) requests the grant when it is missing
   (`app/src/main/java/us/leaf3stones/hy2droid/data/LocalNetwork.kt`). If the
   request is refused, a dialog explains why and links to the system app
-  settings, and the VPN service refuses to start that node loudly instead of
-  showing Connected with no traffic path (see [Security notes](#security-notes)).
+  settings, and the VPN service fails with an error instead of showing Connected
+  when no traffic can pass (see [Security notes](#security-notes)).
 
 ### Split routing (domain and IP lists)
 
@@ -278,10 +274,9 @@ of the core's. The router:
 
 - answers DNS queries on UDP and TCP port 53 (they arrive as ordinary flows via
   tun2socks), resolving listed direct domains through the underlying network's
-  DNS servers for local CDN answers and everything else through the core (UDP
-  via its SOCKS5 UDP association, TCP/DIRECT as fallbacks); answers—including
-  NODATA and NXDOMAIN—are cached by TTL and A/AAAA answers feed a bounded
-  IP→domain table;
+  DNS servers and everything else through the core (UDP over its SOCKS5 UDP
+  association, with TCP and direct fallbacks); answers, including NODATA and
+  NXDOMAIN, are cached by TTL and A/AAAA answers feed a bounded IP→domain table;
 - applies domain suffix rules first (from that table for connections that arrive
   by IP), then IP CIDR rules, then the final route (proxy);
 - sends direct connections from its own sockets, which leave over the underlying
@@ -289,9 +284,9 @@ of the core's. The router:
   connections to the core's authenticated loopback SOCKS5 listener;
 - supports TCP and UDP (SOCKS5 UDP ASSOCIATE).
 
-With effective Private DNS (DoT), port 53 is never used, so domain rules cannot
-match; the app shows a confirmation dialog on connect and the user can continue
-with IP rules only. Tile and always-on starts bypass the dialog. A network
+With effective Private DNS (DoT), port 53 is not intercepted, so domain rules
+cannot match; the app shows a confirmation dialog on connect and continuing applies
+IP rules only. Tile and always-on starts bypass the dialog. A network
 handover restarts the router as well as the core so its direct DNS servers follow
 the new network. The list data and the module are documented in
 [`native/router/README.md`](native/router/README.md).
@@ -299,8 +294,8 @@ the new network. The list data and the module are documented in
 ## Languages
 
 The app is available in **seven languages**: English, Arabic, Spanish, French,
-Russian and Simplified Chinese — the six official languages of the United
-Nations — plus Traditional Chinese. Android's per-app language picker
+Russian and Simplified Chinese (the six official UN languages), plus Traditional
+Chinese. Android's per-app language picker
 (`Settings → Apps → Hy2droid → Language`) is wired up through
 `app/src/main/res/xml/locales_config.xml`:
 
@@ -351,20 +346,20 @@ The core runs as a child process with a local SOCKS5 listener.
 `libtun2socks.so` (hev-socks5-tunnel plus the patches in `native/tun2socks/`)
 bridges the TUN device to that listener. Because Android's loopback is reachable
 by every app on the device, each tunnel run generates fresh random credentials
-and writes the same pair into both `hysteria.yaml` and `tun2socks.yaml`; the
-listeners reject clients without them. The service watches the child process and
-tears the tunnel down if it exits.
+and writes them into the session files; the listeners reject clients without
+them. The service watches the core and router child processes and tears the tunnel
+down if either exits unexpectedly.
 
 The app's own UID is excluded from the tunnel
 (`VpnService.Builder.addDisallowedApplication(packageName)`). The core runs with
 the same UID, so it reaches the server over the underlying network and resolves the
-profile's hostname with the system resolver. That path has no fallback: no
-hardcoded resolver, no DoH retry, so a broken system resolver fails the connect.
-DNS inside the tunnel is separate (see [Features in detail](#features-in-detail)).
+profile's hostname with the system resolver. That lookup has no fallback; if the
+system resolver fails, the connection fails. DNS inside the tunnel is separate
+(see [Features in detail](#features-in-detail)).
 
-A network handover cannot be fixed by re-pinning the TUN: Hysteria 2 has no rebind
-API. The service watches the set of validated non-VPN transports and restarts the
-core when it changes (Wi-Fi ↔ mobile, airplane mode). The restart is serialised
+Hysteria 2 has no API to move an existing session to another network, so the
+service watches the set of validated non-VPN transports and restarts the core when
+it changes (Wi-Fi ↔ mobile, airplane mode). The restart is serialised
 with connect and disconnect, and the old process is killed before the new one binds
 the SOCKS port. A core that dies later is still reported as an error.
 
@@ -376,9 +371,9 @@ keep them. The prebuilt `.so` files are committed, so building the app needs no
 NDK.
 
 The Hysteria core is downloaded at build time and checked against the SHA-256
-values in `core/core.properties`. The four `libtun2socks.so` files are different:
-they are committed and pinned by `native/tun2socks/SHA256SUMS`, which
-`scripts/tun2socks.sh verify` checks on every pull request. A rebuild with the NDK
+values in `core/core.properties`. The four `libtun2socks.so` files are committed
+and pinned by `native/tun2socks/SHA256SUMS`, which `scripts/tun2socks.sh verify`
+checks on every pull request. A rebuild with the NDK
 revision recorded in the committed libraries is byte-identical
 (`-ffile-prefix-map` removes the build path); any other revision produces different
 code. See
@@ -544,7 +539,7 @@ no-op as long as they match `core/core.properties`:
 - **Restricted network**: `HY2_GITHUB_MIRROR=<prefix>` repoints the asset URLs
   (the checksums still come from upstream's `hashes.txt`, and `fetch --pinned`
   also checks them against `core/core.properties`), and `GITHUB_TOKEN`
-  lifts the API rate limit when resolving `latest`. Neither is used by CI, which
+  raises the GitHub API rate limit when resolving `latest`. Neither is used by CI, which
   downloads directly from upstream with the pinned tag:
 
   ```bash
@@ -633,9 +628,9 @@ report the in-app licences screen shows.
 
 ### What runs where, and what it costs
 
-`build.yml` has three jobs. `changes` reads the pull request's file list and answers
-one question: did anything other than prose change — anything outside `README.md`,
-`DOCS.md`, `CONTRIBUTING.md`, `SECURITY.md`, `LICENSE`, `NOTICE` and `screenshots/`.
+`build.yml` has three jobs. `changes` reads the pull request's file list and
+checks whether anything outside `README.md`, `DOCS.md`, `CONTRIBUTING.md`,
+`SECURITY.md`, `LICENSE`, `NOTICE` and `screenshots/` changed.
 `debug-apk` runs on every pull request. `unsigned-release` runs the R8, shrinking
 and bundle path that a tag uses, and skips itself when the answer was "prose only";
 on `main` and on manual runs it always runs.
@@ -647,15 +642,13 @@ so a warm run resolves no dependencies and recompiles only what changed. The
 release job also retries its Gradle invocation once when the log shows a
 dependency-resolution failure (`was not found in any of the following sources`,
 `Could not resolve`, `Could not GET`, …) and fails on the first attempt for
-anything else, so a hiccup at Maven Central or the plugin portal costs a few
-minutes instead of the whole release.
+anything else, so a transient dependency-resolution failure is retried once
+instead of failing the release.
 
-The **configuration cache is deliberately off**. `versionName`/`versionCode` are
-produced by `scripts/version.sh` (`git describe`) inside the build, and Gradle
-cannot see the git repository as an input: a restored configuration-cache entry
-would keep the version of whichever commit stored it, including a new tag's
-`versionCode`. A few seconds per run is not worth risking a release that
-reports the previous version.
+The **configuration cache is off**. `versionName`/`versionCode` come from
+`scripts/version.sh` (`git describe`) during the build, and Gradle does not track
+the git repository as an input. A restored cache entry would reuse the version of
+the commit that stored it, including a new tag's `versionCode`.
 
 A signed release also runs `scripts/release-verify.sh`, which writes
 `SHA256SUMS.txt` (in `sha256sum` format) next to the APKs and reads the signing
@@ -695,8 +688,8 @@ for the tunnel engine), the licence asset the app displays, the upstream
 repository and the SPDX licence id. `scripts/check-native-licences.sh` fails when
 the asset is missing or empty, when its text does not appear verbatim in `NOTICE`,
 when `ThirdPartyLicenses.kt` no longer references it, or when the version in the
-manifest disagrees with the pin. The texts themselves are the upstream files,
-committed unchanged — this repository does not write or paraphrase licence text.
+manifest disagrees with the pin. The licence texts are the upstream files,
+committed unchanged.
 
 `scripts/sbom.sh <apk>` builds the SBOM from two real inputs:
 
@@ -769,9 +762,9 @@ code; a workflow run number would change on every run and could not be reproduce
 Nothing is installed from Play yet, so no released version forces the code upward.
 The largest value Play accepts is 2 100 000 000; the script rejects any name whose
 derived code exceeds it, and still limits minor/patch to 999 so two names cannot
-alias the same code — `scripts/version.sh` fails loudly outside that. A checkout
-with no tags at all derives `0`, which Android rejects as a `versionCode`, so it is
-clamped to `1`; those builds are never published.
+alias the same code; `scripts/version.sh` fails with an error outside those
+limits. A checkout with no tags at all derives `0`, which Android rejects as a
+`versionCode`, so it is clamped to `1`; those builds are not published.
 
 A published version must be **exactly `<major>.<minor>.<patch>` with no suffix**.
 `v1.0.0-rc1` and `v1.0.0` both derive `1000000`, so allowing a pre-release tag
@@ -791,8 +784,7 @@ A release is then four steps:
    does not exist, or when the core badge drifts from `core/core.properties`.
    `build.yml` runs the same script on every pull request and push.
 3. Push the commit to `main`, wait for the checks, then `git tag vX.Y.Z` and
-   `git push origin vX.Y.Z`. The tag is the version — there is no second place to
-   type it in.
+   `git push origin vX.Y.Z`. The tag is the only version input.
 4. `release.yml` builds, signs, writes `SHA256SUMS.txt` and `BUILD-INFO.txt`,
    attests the artefacts, publishes the GitHub Release and uploads the AAB
    artifact. Getting that AAB onto a Play track is a manual step, not something CI
@@ -815,12 +807,11 @@ What is deterministic, and how you can check it:
 What is **not** deterministic:
 
 - **The APK/AAB bytes.** AGP writes ZIP entries with the build's file
-  modifications times and does not honour `SOURCE_DATE_EPOCH`, so two builds of
-  the same commit differ even before signing. There is no reproducible-APK claim
-  here; the claim is that the inputs are pinned (core, tun2socks, dependency
-  versions from `gradle/libs.versions.toml`), that the pinned binaries are
-  hash-checked, and that the artefacts are attested to the commit and workflow
-  that produced them.
+  modification times and does not honour `SOURCE_DATE_EPOCH`, so two builds of
+  the same commit differ even before signing. Inputs are pinned (core, tun2socks,
+  router, dependency versions from `gradle/libs.versions.toml`) and hash-checked,
+  and the artefacts are attested to the commit and workflow that produced them;
+  APK bytes are not reproducible.
 - **`versionCode` monotonicity across tracks** is a Play Console fact, not a build
   fact: the code comes from the version name, so a rebuild of the same tag is the
   same code (Play refuses that upload as a duplicate, which is the intended
@@ -873,8 +864,8 @@ Deleting the app does not revoke anything on the server: the node is still in th
 Hysteria 2 configuration and the handshake keeps working for whoever holds that
 share link. Remove the credential on the server if the device is gone for good.
 
-Uninstalling is the one step that cannot be undone — the profile passwords exist
-only in the app's storage. Copy the share links out first if you might come back.
+Uninstalling cannot be undone. The profile passwords exist only in the app's
+storage, so copy the share links out first if you may reinstall.
 
 ## Security notes
 
@@ -882,21 +873,20 @@ only in the app's storage. Copy the share links out first if you might come back
   profiles DataStore under the app's private directory
   (`/data/data/us.leaf3stones.hy2droid/files/datastore/hysteria_profiles.preferences_pb`,
   inside a directory with mode `0700`, owned by the app UID; settings live next to
-  it in `settings.preferences_pb`). No other app can read them — that is enforced by
-  the per-app UID, not by app code. The app writes nothing to shared storage,
-  declares no `FileProvider`, and no exported component hands out data.
+  it in `settings.preferences_pb`). Access is enforced by the per-app UID. The app
+  writes nothing to shared storage, declares no `FileProvider`, and no exported
+  component hands out data.
 - **Screens and clipboard**: the share dialog and the profile editor set
   `FLAG_SECURE` while they are open, so the QR, the link and the passwords cannot
   be captured by screenshots, screen recordings or the recents thumbnail; copying
   the link marks the clip `EXTRA_IS_SENSITIVE` (Android 13+), which hides previews
   and shortens its life. The clipboard is only read when *Import from link* is
   tapped, and the text it returns stays in the app: nothing is logged or sent.
-- **What this does not cover, on purpose**: a rooted device or `adb` on a debuggable
-  build can read the private directory, and Android's own backup can carry the file
-  (Auto Backup is end-to-end encrypted with the device lock on Android 9+). That is
-  the price for a backup restore that keeps working on a new phone. A Keystore
-  wrapper would stop neither path, and it would cost a restore that silently loses
-  every password.
+- **What this does not cover**: a rooted device or `adb` on a debuggable build can
+  read the private directory, and Android Auto Backup can carry the file (Auto
+  Backup is end-to-end encrypted with the device lock on Android 9+). A Keystore
+  wrapper would not block either path and would make a backup restore lose the
+  stored passwords.
 - The session files (`filesDir/hysteria.yaml` for the core,
   `filesDir/tun2socks.yaml` for the tunnel engine, and `filesDir/router-config.json`
   for the split-routing router) are written mode 0600 with fresh per-session
@@ -904,18 +894,18 @@ only in the app's storage. Copy the share links out first if you might come back
   an interrupted atomic write would leave behind, and the core log are all
   excluded from backups. The core's loopback SOCKS5/HTTP listeners and the
   router's loopback SOCKS5 listener require those per-session credentials, so
-  other apps cannot use them or slip past split tunnelling through them.
+  other apps cannot use them.
 - **Split-routing DNS behaviour**: with split routing on, the router answers DNS
   for the pushed resolvers. Listed direct domains are resolved through the
   underlying network's DNS (queries leave the tunnel); other domains are resolved
-  through the core. If that proxied lookup fails both UDP and TCP, the router
+  through the core. If that proxied lookup fails over both UDP and TCP, the router
   falls back to the underlying resolver so DNS keeps working. With Private DNS
-  active the router never sees port 53 at all and only IP rules apply (the app
+  active the router does not intercept port 53 and only IP rules apply (the app
   asks for confirmation on connect; tile and always-on starts skip the dialog).
 - Exported diagnostics mask `auth`, obfs `password`, and the local proxy
-  `username` / `password`, and drop core log lines that carry a share link.
-  Nothing else in the app writes the secret anywhere (not the notification, not
-  logcat, not files outside the private dir).
+  `username` / `password`, and drop core log lines that carry a share link. No
+  other output writes these values; they are not sent to notifications, logcat or
+  files outside the private directory.
 - Any app on the device can hand the app a `hysteria2://` link — that is the
   deep-link feature. An imported profile becomes the selected one (so the power
   button and the Quick Settings tile use it) but is never connected
@@ -933,12 +923,12 @@ only in the app's storage. Copy the share links out first if you might come back
 ## Troubleshooting and diagnostics
 
 - Settings → Diagnostics → *Test tunnel* runs a name lookup, a connect and a
-  download through the running tunnel and reports which step failed — the quickest
-  answer to "connected, but nothing loads".
+  download through the running tunnel and reports which step failed. Use it first
+  when the app shows Connected but pages do not load.
 - Settings → Diagnostics → *Export logs* writes a zip the user picks in the system
   file picker: `app-info.txt`, `logcat.txt`, `hysteria.log` (plus the rotated
-  `hysteria.1.log`), and `hysteria.config.redacted.yaml`. Attach that to a bug
-  report instead of pasting logcat.
+  `hysteria.1.log`), and `hysteria.config.redacted.yaml`. Attach that zip to a bug
+  report; do not paste logcat.
 - The core logs to logcat under the `hysteria` tag (lines containing a share URI or
   the obfs password are redacted). The same lines are appended to
   `filesDir/logs/hysteria.log` so they survive a reboot or an app crash.
@@ -950,42 +940,41 @@ only in the app's storage. Copy the share links out first if you might come back
   an issue. `HY2_CORE_TAG` is a local-only experiment: Gradle's `fetchCore` and CI
   use `fetch --pinned` and ignore it.
 - Report bugs at
-  [noelbennettz/Hy2droid/issues](https://github.com/noelbennettz/Hy2droid/issues)
-  — the *Bug report* form asks for the version, device, Test tunnel result and the
-  *Export logs* zip, whose config is redacted. Never paste a share link: it
+  [noelbennettz/Hy2droid/issues](https://github.com/noelbennettz/Hy2droid/issues).
+  The *Bug report* form asks for the version, device, Test tunnel result and the
+  *Export logs* zip, whose config is redacted. Do not paste a share link; it
   contains the password.
 
 ## FAQ
 
 ### Is Hy2droid free, and does it need Play Services or root?
 
-It is free software under AGPL-3.0. No Play Services (the QR scanner is CameraX
-plus ZXing, so it works offline on a de-Googled phone), no root, no account. The
-tunnel is an ordinary `VpnService`, which is why Android asks for consent once.
+It is free software under AGPL-3.0. It does not use Play Services (the QR
+scanner uses CameraX and ZXing offline), does not need root, and has no account.
+The tunnel uses Android's `VpnService`, so Android asks for consent once.
 
 ### Which Android versions and phones are supported?
 
 Android 11 (API 30) and newer, on `arm64-v8a`, `armeabi-v7a`, `x86` and `x86_64`.
-Tablets and boxes with a touchscreen or a mouse work too — nothing is phone-only.
+Tablets and set-top boxes with a touchscreen or a mouse are supported.
 
 ### Does it support Hysteria 1, TUIC, VLESS or subscription URLs?
 
-No. This is a client for **Hysteria 2** only. Profiles are added one link or one QR
-code at a time; there is no subscription-URL importer — a subscription means a
-remote server decides what your device connects to, which is a different product.
+No. This is a client for **Hysteria 2** only. Profiles are added one link or one
+QR code at a time. There is no subscription-URL importer; subscription URLs are a
+separate product.
 
 ### Why is QUIC (UDP 443) blocked out of the box?
 
 Because QUIC inside the tunnel is slower than TCP on a lossy link, and the core
 handles TCP/TLS well ([Blocked traffic](#blocked-traffic-blocked-port-rules) has the
-reason). The rule is in *Settings → Blocked traffic*; delete it there if you would
-rather keep QUIC.
+reason). The rule is in *Settings → Blocked traffic*; delete it there to allow
+QUIC.
 
 ### Why does ping not work through the tunnel?
 
-Hysteria carries TCP and UDP, not ICMP. *Answer ping locally* (off by default) makes
-the engine answer echo itself, at the cost of a reply that says nothing about the
-path.
+Hysteria carries TCP and UDP, not ICMP. *Answer ping locally* (off by default)
+makes the engine answer echo requests itself; the reply does not test the path.
 
 ### Does the app trigger the 16 KB page-size compatibility warning on Android 15+?
 
@@ -1028,10 +1017,9 @@ default because its updates would bring the notification back.
 
 ### Can I use it as an always-on VPN?
 
-Yes. A system-initiated start connects normally instead of refusing, and
-disconnecting while always-on is enabled explains that Android will start the tunnel
-again. Lockdown mode behaves as Android defines it: traffic is blocked while the
-tunnel is down.
+Yes. A system-initiated start connects normally, and disconnecting while
+always-on is enabled shows that Android will start the tunnel again. Lockdown
+mode follows Android's definition: traffic is blocked while the tunnel is down.
 
 ## Credits
 
@@ -1041,6 +1029,5 @@ tunnel is down.
   bridge, patched for blocked-port rules (see `native/tun2socks/`).
   [LICENSE](https://github.com/heiher/hev-socks5-tunnel/blob/main/LICENSE)
 
-This application is provided for learning and personal use. Follow the laws of your
-jurisdiction.
+Use the app in accordance with the laws that apply to you.
 

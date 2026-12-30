@@ -77,7 +77,7 @@ body:
       placeholder: |
         1. Imported a share link (do not paste the link itself)
         2. Pressed connect; the card stayed on Connecting
-        3. Chrome reported ERR_CONNECTION_TIMED_OUT
+        3. The browser reported ERR_CONNECTION_TIMED_OUT
     validations:
       required: true
   - type: dropdown
@@ -110,8 +110,8 @@ body:
     id: server
     attributes:
       label: Server side (optional)
-      description: Only what you are willing to share — is the node yours, does
-        the same link work from the hysteria CLI on a desktop, which core version
-        does it run? No address, no password.
+      description: Only what you are willing to share: is the node yours, does
+        the same link work from a desktop client, which core version does it run?
+        No address, no password.
     validations:
       required: false
