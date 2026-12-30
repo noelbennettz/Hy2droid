@@ -50,12 +50,12 @@ class LicensesAssetsTest {
     }
 
     @Test
-    fun bothNativeComponentsShipTheirLicenceText() {
+    fun allBundledComponentsShipTheirLicenceText() {
         val native = ThirdPartyLicenses.nativeComponents(
             hysteriaVersion = null,
             tun2socksVersion = BuildConfig.TUN2SOCKS_VERSION,
         )
-        assertEquals(2, native.size)
+        assertEquals(3, native.size)
         native.forEach { entry ->
             assertEquals("MIT", entry.license)
             val asset = requireNotNull(entry.licenseTextAsset) { "${entry.name} has no licence asset" }
@@ -66,11 +66,12 @@ class LicensesAssetsTest {
     }
 
     @Test
-    fun theScreenListsBothNativeComponents() {
+    fun theScreenListsBundledComponents() {
         compose.setContent { Hy2droidTheme { LicensesScreen(onBack = {}) } }
 
         compose.onNodeWithText(ThirdPartyLicenses.HYSTERIA_NAME).assertExists()
         compose.onNodeWithText(ThirdPartyLicenses.TUN2SOCKS_NAME).assertExists()
+        compose.onNodeWithText(ThirdPartyLicenses.DOMAIN_LIST_NAME).assertExists()
         // The tunnel engine row prints the pin from scripts/tun2socks.sh, so a
         // version bump that is not wired through shows up as a missing node.
         assertTrue(
