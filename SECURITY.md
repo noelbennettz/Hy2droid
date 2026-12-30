@@ -12,7 +12,7 @@ does not protect against. The two files must not contradict each other.
 | --- | --- |
 | The newest release on the [Releases](https://github.com/noelbennettz/Hy2droid/releases) page | Yes |
 | `main` (the tip of the default branch) | Yes |
-| Any older release | No — update first, then report if it still applies |
+| Any older release | No. Update first, then report if it still applies |
 
 There are no long-term support branches and no backports: a fix ships in the next
 release built from `main`.
@@ -29,8 +29,8 @@ If that button is unavailable, open an issue titled exactly
 link, server address or log excerpt. State only that you have a report and need a
 private channel; the maintainer will open an advisory for the details.
 
-There is no security email address. Please do not send reports to any address you
-may find elsewhere in the project's history, and do not put a report in a public
+There is no security email address. Do not send reports to any address you may
+find elsewhere in the project's history, and do not put a report in a public
 issue, a discussion or a pull request.
 
 No response time is promised. This is a volunteer project; reports are read when
@@ -66,7 +66,7 @@ someone is available, and fixes ship when they are ready.
   are in `native/tun2socks/`): report to
   <https://github.com/heiher/hev-socks5-tunnel>. Bugs in these patches are in
   scope; report them here.
-- **Configurations the user chose on purpose.** A profile with
+- **Configurations chosen by the user.** A profile with
   *Allow insecure certificate* on accepts any certificate; a server that does not
   authenticate its clients is reachable by anyone who knows the password; a
   share link pasted from an untrusted source carries whatever it carries. None of

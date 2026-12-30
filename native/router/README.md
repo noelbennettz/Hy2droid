@@ -48,7 +48,7 @@ and in that mode only IP rules and the final route apply.
 
 Regenerate both halves with `scripts/gen-split-lists.py` (downloads the five
 RIR delegated-stats files and the domain-list-community tarball, or point it at
-`--rir-dir` / `--domains-dir`). The app build can do the whole refresh with
+`--rir-dir` / `--domains-dir`). The app build can run the full refresh with
 `./gradlew assembleDebug -PupdateSplitLists` (or `HY2_UPDATE_SPLIT_LISTS=1`):
 Gradle runs the generator, rebuilds all four router binaries (`ANDROID_NDK_HOME`
 or an SDK/tools NDK is needed for `x86_64`), refreshes

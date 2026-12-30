@@ -33,7 +33,7 @@ supply yourself.
 
 - Android 11 (API 30) or newer, on `arm64-v8a`, `armeabi-v7a`, `x86` or `x86_64`.
 - JDK 17 to build the app.
-- Android SDK platform 37 — `compileSdk 37`, `targetSdk 37` in `app/build.gradle`.
+- Android SDK platform 37 (`compileSdk 37`, `targetSdk 37` in `app/build.gradle`).
 - No NDK: `libtun2socks.so` and the split-routing `libhy2router.so` are committed
   prebuilts pinned by `native/tun2socks/SHA256SUMS` and
   `native/router/SHA256SUMS`; the Hysteria core is a downloaded binary.
@@ -48,7 +48,7 @@ supply yourself.
 
 Take an APK from the
 [Releases](https://github.com/noelbennettz/Hy2droid/releases) page, or build it
-yourself (see below). A release provides these files:
+from source (see below). A release provides these files:
 `app-arm64-v8a-release.apk` is the 64-bit ARM build, and
 `app-universal-release.apk` runs on any ABI; `app-armeabi-v7a-release.apk`,
 `app-x86-release.apk` and `app-x86_64-release.apk` are the remaining splits. If
@@ -78,8 +78,8 @@ removal step deletes and what stays on the server.
 ## Verify your download
 
 Every release includes `SHA256SUMS.txt` next to the APKs, and its release notes
-end with the SHA-256 fingerprint of the signing certificate. You can check both on
-the machine that holds the download:
+end with the SHA-256 fingerprint of the signing certificate. Both can be checked
+on the machine that holds the download:
 
 ```bash
 sha256sum -c SHA256SUMS.txt --ignore-missing    # only the APKs you downloaded
@@ -99,7 +99,7 @@ af9c2fa9acffcd5af4d0a2d7924ec45185118adf37eeeba38e4dda547dd4bf9b
 Every APK on the Releases page carries this key (`af:9c:2f:…` with colons).
 
 Every release is also attested by the workflow that built it, so the file can be
-tied to a commit without trusting the release page:
+tied to a commit independently of the release page:
 
 ```bash
 gh attestation verify app-arm64-v8a-release.apk --repo noelbennettz/Hy2droid
@@ -143,7 +143,7 @@ what a release from that commit would use.
 | --- | --- |
 | [DOCS.md](DOCS.md) | Features in detail, every setting and profile field, blocked-port rules, split tunnelling and split routing, internals, repository layout, build and core scripts, CI and signing, security notes, troubleshooting, FAQ |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Development setup, the checks to run before opening a pull request, the DCO sign-off every commit needs, and what the project will not accept |
-| [PLAY_RELEASE.md](PLAY_RELEASE.md) | The Google Play checklist: artefacts, data safety, privacy policy, `specialUse` foreground service, internal track — all manual, no Play API |
+| [PLAY_RELEASE.md](PLAY_RELEASE.md) | The Google Play checklist: artefacts, data safety, privacy policy, `specialUse` foreground service, internal track; all manual, no Play API |
 | [native/tun2socks/README.md](native/tun2socks/README.md) | The patches applied to hev-socks5-tunnel, the SHA-256 manifest, and how to rebuild `libtun2socks.so` reproducibly |
 | [native/router/README.md](native/router/README.md) | The split-routing router: path, DNS interception, direct lists, build and manifest |
 | [Project site](https://noelbennettz.github.io/Hy2droid/) | Download, screenshots, requirements and known limits for readers who will not open the repository; hosted in the [`noelbennettz.github.io`](https://github.com/noelbennettz/noelbennettz.github.io) repository under `docs/Hy2droid/` |

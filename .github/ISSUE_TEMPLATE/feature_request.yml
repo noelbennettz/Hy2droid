@@ -25,8 +25,8 @@ body:
     id: problem
     attributes:
       label: What problem does it solve?
-      description: The situation where the app gets in your way, rather than the
-        feature you already have in mind.
+      description: The situation where the app does not do what you need, rather
+        than the feature you want.
     validations:
       required: true
   - type: textarea

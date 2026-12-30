@@ -487,13 +487,13 @@ Every build workflow installs the core the same way, `scripts/core.sh fetch --pi
 and then runs `scripts/core.sh verify`. Nothing in `build.yml` or `release.yml`
 can move the pin: neither workflow offers a `latest` option or a `core_tag` input,
 because a build that fetched the newest upstream release would not be
-reproducible and could bundle a core nobody reviewed. The debug APK and the
+reproducible and could bundle an unreviewed core. The debug APK and the
 released APK therefore contain the same core as the commit they were built from.
 
 Moving the pin is a normal change to `core/core.properties` (version plus the
 four SHA-256 values) and to the three files that repeat the version. The manual
-`.github/workflows/repin-core.yml` workflow runs the whole step from a tag you
-enter (`app/vX.Y.Z`, `vX.Y.Z`, `X.Y.Z` or `latest`): it checks out `main`, runs
+`.github/workflows/repin-core.yml` workflow runs the full step from a tag given
+as input (`app/vX.Y.Z`, `vX.Y.Z`, `X.Y.Z` or `latest`): it checks out `main`, runs
 `scripts/repin-core.sh`, commits the result on `repin-core/vX.Y.Z` with a
 sign-off, opens a pull request that links the upstream release, and dispatches
 `build.yml` and `connected.yml` on the branch. A pull request opened with
@@ -691,7 +691,7 @@ when `ThirdPartyLicenses.kt` no longer references it, or when the version in the
 manifest disagrees with the pin. The licence texts are the upstream files,
 committed unchanged.
 
-`scripts/sbom.sh <apk>` builds the SBOM from two real inputs:
+`scripts/sbom.sh <apk>` builds the SBOM from two sources:
 
 - **syft** scans the unpacked universal APK. It reads the **Go build info** of
   `libhysteria.so`, so the Hysteria core and its whole module graph appear with
@@ -726,7 +726,7 @@ Add four repository secrets (Settings → Secrets and variables → Actions):
 | `ANDROID_KEY_PASSWORD` | key password |
 | `ANDROID_KEY_ALIAS` | key alias |
 
-Create the keystore once and back it up — losing it means installed apps can never
+Create the keystore once and back it up; losing it means installed apps can never
 be updated under the same package name. Keep the file outside this repository and
 let `signing/production.jks` be a copy or a symlink to it; that path is gitignored,
 is what Gradle reads, and is what the `base64` line above encodes:
@@ -738,8 +738,8 @@ ln -s /path/to/production.jks signing/production.jks
 ```
 
 Then publish by pushing a tag (see [Release procedure](#release-procedure)). Without
-`ANDROID_KEYSTORE_BASE64` the workflow still builds — which is what validates R8 and
-ProGuard against the JNI bindings — but it produces an unsigned APK, skips the
+`ANDROID_KEYSTORE_BASE64` the workflow still builds (which is what validates R8 and
+ProGuard against the JNI bindings), but it produces an unsigned APK, skips the
 signature check and publishes nothing.
 
 ### Release procedure
@@ -788,11 +788,11 @@ A release is then four steps:
 4. `release.yml` builds, signs, writes `SHA256SUMS.txt` and `BUILD-INFO.txt`,
    attests the artefacts, publishes the GitHub Release and uploads the AAB
    artifact. Getting that AAB onto a Play track is a manual step, not something CI
-   does — the whole checklist is in [PLAY_RELEASE.md](PLAY_RELEASE.md).
+   does; the checklist is in [PLAY_RELEASE.md](PLAY_RELEASE.md).
 
 ### Reproducibility and provenance
 
-What is deterministic, and how you can check it:
+What is deterministic, and how to check it:
 
 | Thing | Rule | Check |
 | --- | --- | --- |
@@ -906,7 +906,7 @@ storage, so copy the share links out first if you may reinstall.
   `username` / `password`, and drop core log lines that carry a share link. No
   other output writes these values; they are not sent to notifications, logcat or
   files outside the private directory.
-- Any app on the device can hand the app a `hysteria2://` link — that is the
+- Any app on the device can pass a `hysteria2://` link to the app; this is the
   deep-link feature. An imported profile becomes the selected one (so the power
   button and the Quick Settings tile use it) but is never connected
   automatically: the user still has to press connect.
@@ -987,7 +987,7 @@ libraries are never loaded by such a kernel. `libtun2socks.so` keeps the alignme
 on the 32-bit ABIs too, which costs nothing there and keeps one build rule.
 `scripts/tun2socks.sh info` prints the alignment of whichever core is bundled.
 
-### Connected, but pages do not load — where do I start?
+### Connected, but pages do not load
 
 Run *Settings → Diagnostics → Test tunnel*. If the name lookup fails, check the
 system Private DNS / configured DNS server (with split routing on, the router
@@ -1006,8 +1006,8 @@ go through that same server.
 
 Android Auto Backup carries the app's private DataStore, secrets included, so a
 restore from the same Google account keeps the profiles usable. Without a backup,
-re-import each share link or QR code — there is no export-to-file button on
-purpose, since it would put every password in shared storage.
+re-import each share link or QR code; there is no export-to-file button, because
+it would put every password in shared storage.
 
 ### Why is there a permanent VPN notification?
 

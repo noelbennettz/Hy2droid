@@ -47,7 +47,7 @@ means a new package name. Keep a copy off the build machine.
    `@color/ic_launcher_background`), so export a 512×512 PNG for the listing; Play
    does not accept a vector.
 3. **Privacy policy URL** — mandatory, a public page. It has to say what this app
-   does with data, and the truthful answer is short:
+   does with data; the answer is short:
    - profiles, settings and logs live only in the app's private storage;
    - nothing is sent to the developer: no analytics, crash reporting, account,
      advertising or third-party SDK with network access;
@@ -87,7 +87,7 @@ means a new package name. Keep a copy off the build machine.
 8. **App access** — the app has no login, but a reviewer needs a server to see it
    connect. In *App access* give the steps ("paste a `hysteria2://` link or scan
    the attached QR code; the sample server is …") and a link that works during
-   the review. Without this, review usually fails as "not functional".
+   the review. Without this, review usually rejects the app as "not functional".
 9. **Target API level** policy: `targetSdk` is 37, above the current requirement.
 
 ## Upload to the internal track
@@ -99,8 +99,8 @@ means a new package name. Keep a copy off the build machine.
    (`gh release view v<version> --json body`), or write one line.
 4. *Review release* → *Start rollout to Internal testing*.
 5. Add testers (an email list or a Google Group) and install from the opt-in URL
-   on a real device with a real server. **This is the step CI cannot cover**: no
-   test in this repository starts a Hysteria 2 tunnel.
+   on a real device with a real server. CI cannot cover this step: no test in
+   this repository starts a Hysteria 2 tunnel.
 6. Only after that, promote the same bundle to closed/open/production. Production
    rollouts start at a small percentage; watch the crash-free rate before
    increasing it.

@@ -13,7 +13,7 @@ scripts/tun2socks.sh info
 ```
 
 The built `.so` files are committed, so a normal `./gradlew assembleDebug` (and
-CI) never needs the NDK. You only need one when a patch or the pinned upstream
+CI) never needs the NDK. An NDK is needed only when a patch or the pinned upstream
 tag changes.
 
 ## The patches

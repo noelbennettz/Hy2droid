@@ -8,4 +8,4 @@ contact_links:
     about: Supported Android versions, QUIC blocking, ping, subscriptions, root and Play Services.
   - name: Report a vulnerability
     url: https://github.com/noelbennettz/Hy2droid/security/advisories/new
-    about: Private advisory only. Never open a public issue with technical detail.
+    about: Private advisory only; do not open a public issue with technical detail.
